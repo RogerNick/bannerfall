@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0d1c">
+<meta name="description" content="Bannerfall Arena Manager: build an esports dynasty, master the draft and watch your champions fight for the Crown.">
+<title>Bannerfall Arena Manager</title>
+<link rel="icon" href="data:,">
+</head>
+<body>
+<div id="boot" role="status" aria-live="polite">
+  <div class="boot-box">
+    <div class="logo">BANNERFALL<small>Arena Manager</small></div>
+    <div class="boot-bar"><i id="bootFill"></i></div>
+    <div class="boot-msg" id="bootMsg">Forging banners…</div>
+  </div>
+</div>
+<div id="title" hidden><div id="titleStage" class="pixi-host"></div><div class="veil"></div><div class="box" id="titleBox"></div></div>
+<div id="app" hidden>
+  <header id="top"></header>
+  <nav id="nav" aria-label="Main"></nav>
+  <main id="main"></main>
+</div>
+<div id="match" aria-live="polite"><div class="mwrap" id="mwrap"></div></div>
+<div id="modalRoot"></div>
+<div id="toastRoot" aria-live="polite"></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
