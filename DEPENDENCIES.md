@@ -79,3 +79,15 @@ Platform binaries (npm installs only the one matching the OS):
   creates an AudioContext as soon as it loads.
 - The two `http(s)://` strings in the bundle are inert text: Pixi's console banner and a
   Tone.js docs link inside a warning message.
+- The only requests the page makes are to its own `/api/*` (accounts and cloud saves),
+  which `connect-src 'self'` allows. The production build was rechecked after accounts
+  were added: zero external requests, zero CSP violations.
+
+## Accounts: no new packages
+
+The accounts system adds **no dependencies**. It uses only Node built-ins:
+`node:sqlite` for storage, `node:crypto` for scrypt password hashing, random tokens,
+SHA-256 and constant-time comparison, and `node:http` for the server. `node:sqlite`
+needs Node 22.13 or newer, so `package.json` sets `"engines": { "node": ">=22.13.0" }`.
+It is still flagged experimental in Node 22, so `npm start` passes
+`--disable-warning=ExperimentalWarning` to keep the logs clean. `npm audit` is unchanged.

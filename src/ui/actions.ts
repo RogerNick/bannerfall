@@ -11,6 +11,27 @@ import { beginNewSeason, letGo, resign, showSeasonReview, showWeekSummary, start
 import { go, refresh, renderShell } from './screens.ts';
 import { TITLE_ACT, showTitle, titleResize } from './title.ts';
 import { $, closeModal, modal, toast } from './widgets.ts';
+import { acct, syncNow, unlink } from '../net/account.ts';
+import {
+  accountModal, cloudDelete, cloudLoad, conflictModal, doLogout, keep, offerUpload, signInModal, submitAuth, submitDelete,
+  submitPassword, uploadLocal,
+} from './accountUI.ts';
+import { renderMenu, renderTitleAccount, enterGame } from './title.ts';
+import { resetTutorial, skipTutorial } from './tutorial.ts';
+import { startMainTour } from './tours.ts';
+import { abortMatch } from './match.ts';
+
+const inGame = () => !$('#app').hidden;
+/** After account changes, refresh whichever screen is showing. */
+export function refreshAccountViews() {
+  if (inGame()) { const slot = document.getElementById('cloudSlot'); if (slot) renderShell(); }
+  else renderTitleAccount();
+}
+/** A cloud career was loaded: open it. */
+function openLoaded() {
+  abortMatch();
+  if (inGame()) { go('home'); toast('Career loaded'); } else enterGame();
+}
 
 const ta = (id: string, extra = '') => `<textarea id="${id}" ${extra} style="width:100%;height:140px;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:8px;font-size:12px;padding:8px"></textarea>`;
 
@@ -73,11 +94,34 @@ export const ACT: Record<string, (d: DOMStringMap, el?: HTMLElement) => void> = 
   },
   import: () => { sfx('click'); modal(`<h3 style="font-size:24px">Import save code</h3>${ta('savein', 'aria-label="Save code"')}<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-act="closemodal">Cancel</button><button class="btn primary" data-act="doimport">Load</button></div>`); },
   doimport: () => {
-    if (importCode(($('#savein') as HTMLTextAreaElement).value)) { save(); closeModal(); sfx('fanfare'); go('home'); toast('Save loaded'); }
-    else { sfx('error'); toast('That code did not work'); }
+    if (importCode(($('#savein') as HTMLTextAreaElement).value)) {
+      unlink(); // an imported career is a different career: never overwrite the linked cloud copy
+      save(); closeModal(); sfx('fanfare'); go('home'); toast('Save loaded');
+      if (acct.user) offerUpload();
+    } else { sfx('error'); toast('That code did not work'); }
   },
   wipe: () => { sfx('click'); modal(`<h3 style="font-size:24px">Quit to title?</h3><p class="muted">Your progress stays saved in this browser. From the title you can continue or start over.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="closemodal">Cancel</button><button class="btn primary" data-act="totitle">Quit to title</button></div>`); },
   totitle: () => { closeModal(); showTitle(); },
+  // accounts
+  signin: () => { sfx('click'); signInModal('in'); },
+  authtab: (d) => { sfx('tick'); signInModal(d.v as 'in' | 'up'); },
+  account: () => { sfx('click'); accountModal(); },
+  dologout: () => doLogout(() => { refreshAccountViews(); if (!inGame()) renderMenu(); }),
+  uploadlocal: () => uploadLocal().then(() => { refreshAccountViews(); }),
+  cloudload: (d) => cloudLoad(d.v, false, openLoaded),
+  cloudloadyes: (d) => cloudLoad(d.v, true, openLoaded),
+  clouddel: (d) => cloudDelete(d.v, false),
+  clouddelyes: (d) => cloudDelete(d.v, true).then(() => { if (!inGame()) renderTitleAccount(); }),
+  showconflict: () => conflictModal(),
+  keepdevice: () => keep('device', () => {}),
+  keepcloud: () => keep('cloud', openLoaded),
+  syncnow: () => { syncNow(); closeModal(); toast('Retrying…'); },
+  // tutorial and guide
+  tutstart: () => { sfx('click'); startMainTour(); },
+  tutskip: () => { skipTutorial(); closeModal(); sfx('release'); toast('Tutorial skipped. You can replay it any time from the Guide.'); },
+  tutreplay: () => { resetTutorial(); sfx('click'); startMainTour(); },
+  tutresettitle: () => { resetTutorial(); sfx('select'); toast('The tutorial will start when you open a career.'); },
+  gjump: (d, el) => { const t = document.getElementById('g-' + d.v); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
   ...MATCH_ACT,
   ...TITLE_ACT,
 };
@@ -88,7 +132,17 @@ export function installEvents() {
   document.addEventListener('click', (e) => {
     const el = (e.target as HTMLElement).closest('[data-act]') as HTMLButtonElement;
     if (!el || el.disabled || el.tagName === 'SELECT' || el.tagName === 'INPUT') return;
-    const f = ACT[el.dataset.act]; if (f) f(el.dataset, el);
+    const f = ACT[el.dataset.act]; if (!f) return;
+    if (el.tagName === 'A') e.preventDefault();
+    f(el.dataset, el);
+  });
+  document.addEventListener('submit', (e) => {
+    const f = e.target as HTMLFormElement;
+    if (!f || !f.id) return;
+    e.preventDefault();
+    if (f.id === 'authForm') submitAuth(f).then((ok) => { if (!ok) return; refreshAccountViews(); offerUpload(() => refreshAccountViews()); });
+    else if (f.id === 'pwForm') submitPassword();
+    else if (f.id === 'delForm') submitDelete(() => refreshAccountViews());
   });
   document.addEventListener('change', (e) => {
     const el = e.target as HTMLSelectElement;

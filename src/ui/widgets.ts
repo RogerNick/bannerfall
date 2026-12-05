@@ -29,5 +29,8 @@ const ICONS: Record<string, string> = {
   champions: 'M12 2 L15 9 L22 9 L16 14 L18 21 L12 17 L6 21 L8 14 L2 9 L9 9 Z', club: 'M12 2 L21 6 V12 C21 17 17 21 12 22 C7 21 3 17 3 12 V6 Z',
   sound: 'M4 9 H8 L13 5 V19 L8 15 H4 Z M16 9 C17.5 10.5 17.5 13.5 16 15 M18.5 6.5 C21.5 9.5 21.5 14.5 18.5 17.5',
   mute: 'M4 9 H8 L13 5 V19 L8 15 H4 Z M16 9 L21 15 M21 9 L16 15',
+  user: 'M12 12 a4.5 4.5 0 1 0 0-9 a4.5 4.5 0 1 0 0 9 M3.5 21 c0-4.5 3.8-7 8.5-7 s8.5 2.5 8.5 7',
+  cloud: 'M7 18 H17.5 a4 4 0 0 0 .5-7.97 A6 6 0 0 0 6.4 9.1 A4.5 4.5 0 0 0 7 18 Z',
+  guide: 'M4 4.5 C6.5 3.5 9.5 3.5 12 5 C14.5 3.5 17.5 3.5 20 4.5 V19.5 C17.5 18.5 14.5 18.5 12 20 C9.5 18.5 6.5 18.5 4 19.5 Z M12 5 V20',
 };
 export const icon = (k: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${ICONS[k]}"/></svg>`;

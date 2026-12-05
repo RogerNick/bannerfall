@@ -6,6 +6,7 @@ import { G, pById, save, userTeam } from '../game/state.ts';
 import { music, sfx } from '../audio/audio.ts';
 import { resultRow, go } from './screens.ts';
 import { avatar, closeModal, emblem, modal } from './widgets.ts';
+import { WEEK, maybeTour } from './tours.ts';
 
 export function showWeekSummary(summary: WeekSummary, fin: TickResult, msg: string) {
   const others = summary.others || [];
@@ -15,6 +16,7 @@ export function showWeekSummary(summary: WeekSummary, fin: TickResult, msg: stri
     <h3 style="font-size:20px;margin-top:12px">Finances</h3><div class="row" style="justify-content:space-between"><span>Income ${U.money(fin.income)} · Costs ${U.money(fin.exp)}</span><b class="num ${fin.income - fin.exp >= 0 ? 'good' : 'bad'}" style="font-size:22px">${fin.income - fin.exp >= 0 ? '+' : ''}${U.money(fin.income - fin.exp)}</b></div>
     <div style="margin-top:16px;text-align:right"><button class="btn primary" data-act="closemodal">Continue</button></div>`);
   sfx(fin.income - fin.exp >= 0 ? 'coins' : 'notice');
+  maybeTour('week', WEEK);
 }
 export function showSeasonReview() {
   const r = seasonReview(), pl = r.place;

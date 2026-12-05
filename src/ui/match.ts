@@ -14,6 +14,8 @@ import { battleSound, music, sfx } from '../audio/audio.ts';
 import { go } from './screens.ts';
 import { showWeekSummary } from './flow.ts';
 import { $, avatar, emblem, roleTag, toast } from './widgets.ts';
+import { BATTLE, DRAFT, LINEUP, RESULTS, maybeTour } from './tours.ts';
+import { afterTour, wants } from './tutorial.ts';
 
 export let M: any = null;
 export let D: (DraftState & { first: number; step: number; slot: number; sel: string | null; role: string; busy: boolean }) | null = null;
@@ -32,15 +34,16 @@ export function startDraft() {
   const first = (M.gi + (M.home ? 0 : 1)) % 2;
   D = { first, step: 0, bans: [[], []], picks: [[null, null, null], [null, null, null]], players: [starters(t), starters(o)], slot: 0, sel: null, role: 'All', busy: false };
   music('draft');
-  renderDraft(); draftNext();
+  renderDraft(); maybeTour('draft', DRAFT); draftNext();
 }
 export function draftCur() { if (!D || D.step >= DRAFT_SEQ.length) return null; const [s0, k] = DRAFT_SEQ[D.step]; return { side: D.first ? 1 - s0 : s0, kind: k }; }
 function draftNext() {
   const cur = draftCur();
-  if (!cur) { renderDraft(); sfx('lineup'); return; }
+  if (!cur) { renderDraft(); sfx('lineup'); maybeTour('lineup', LINEUP); return; }
   if (cur.side === 1) {
     D.busy = true; renderDraft();
-    setTimeout(() => { if (!D) return; const a = aiDraftAction(D, 1, cur.kind); applyDraft(1, cur.kind, a); }, 650);
+    // the rival waits while a tutorial card is on screen
+    setTimeout(() => afterTour(() => { if (!D || D.step >= DRAFT_SEQ.length) return; const c = draftCur(); if (!c || c.side !== 1) return; const a = aiDraftAction(D, 1, c.kind); applyDraft(1, c.kind, a); }), 650);
   } else {
     D.busy = false;
     if (cur.kind === 'P') { const e = D.picks[0].findIndex((x) => !x); if (D.picks[0][D.slot]) D.slot = e; }
@@ -111,6 +114,7 @@ export function startBattle() {
   HUD = { sA: $('#sA'), sB: $('#sB'), clk: $('#clk'), feed: $('#feed'), ultb: $('#ultb'), feedN: -1, banner: null, cards: B.units.map((u) => { const el = $('#pc' + u.id); return { u, el, hp: el.querySelector('.bar i') as HTMLElement, kda: el.querySelector('.kda'), cd: el.querySelectorAll('.cds span'), resp: el.querySelector('.resp') as HTMLElement }; }) };
   music('battle'); sfx('fight');
   cancelAnimationFrame(raf); lastT = performance.now(); acc = 0; raf = requestAnimationFrame(loop);
+  if (wants('battle')) { paused = true; maybeTour('battle', BATTLE, () => { paused = false; document.getElementById('tutCrown')?.remove(); }); }
 }
 function loop(ts: number) {
   if (!B || !VIEW) return;
@@ -163,6 +167,7 @@ function endGame() {
     <div class="muted" style="margin-bottom:10px">Series ${M.wins[0]} – ${M.wins[1]}</div>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr));text-align:left">${tbl(0)}${tbl(1)}</div>
     <div style="margin-top:14px"><button class="btn primary" data-act="${over ? 'seriesend' : 'nextgame'}">${over ? 'Series results' : 'Next game · draft'}</button></div></div></div>`;
+  maybeTour('results', RESULTS);
   if (won) { VIEW.celebrate(B.teams[0].color); music('victory'); toast(`${r.mvp.p.tag} takes MVP on ${r.mvp.c.name}`); }
   else music('defeat');
 }
@@ -185,6 +190,12 @@ export function finishMatch() {
   music('menu');
   go('home');
   showWeekSummary(summary, fin, msg);
+}
+/** Close match day without recording anything (used when another career is loaded). */
+export function abortMatch() {
+  if (!M && !$('#match').classList.contains('on')) return;
+  stopBattle(); M = null; D = null;
+  $('#match').classList.remove('on'); document.body.style.overflow = '';
 }
 export function onResize() { if (VIEW) { fitPixi(); VIEW.resize(); } }
 // draft actions
