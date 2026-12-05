@@ -3,7 +3,9 @@ import './styles/main.css';
 import { initPixi } from './render/pixiApp.ts';
 import { warmPortraits } from './render/sprites.ts';
 import { tex } from './render/textures.ts';
-import { installEvents } from './ui/actions.ts';
+import { installEvents, refreshAccountViews } from './ui/actions.ts';
+import { initAccount, onAccountChange, setConflictHandler } from './net/account.ts';
+import { conflictModal } from './ui/accountUI.ts';
 import { showTitle } from './ui/title.ts';
 import { $ } from './ui/widgets.ts';
 
@@ -13,6 +15,9 @@ const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r,
 
 async function boot() {
   installEvents();
+  onAccountChange(refreshAccountViews);
+  setConflictHandler(conflictModal);
+  const account = initAccount(); // checks the session in the background while art is generated
   step(0.05, 'Starting the renderer…'); await frame();
   try {
     await initPixi();
@@ -28,6 +33,7 @@ async function boot() {
   step(1, 'Ready'); await frame();
   $('#boot').classList.add('out');
   setTimeout(() => $('#boot').remove(), 600);
+  await Promise.race([account, new Promise((r) => setTimeout(r, 2500))]);
   showTitle();
   (window as any).bfReady = true;
 }

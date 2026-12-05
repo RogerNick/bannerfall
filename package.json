@@ -4,13 +4,15 @@
   "private": true,
   "description": "Bannerfall Arena Manager: an esports management game with 3v3 arena battles.",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
-    "start": "node server.mjs",
-    "test": "node --experimental-strip-types tests/headless.test.ts"
+    "start": "node --disable-warning=ExperimentalWarning server.mjs",
+    "test": "node --experimental-strip-types tests/headless.test.ts && node --disable-warning=ExperimentalWarning tests/api.test.mjs"
   },
   "dependencies": {
     "pixi.js": "8.22.0",

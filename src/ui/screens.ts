@@ -9,9 +9,11 @@ import { G, PATCH, userTeam, type Player } from '../game/state.ts';
 import { champPortrait } from '../render/sprites.ts';
 import { audioState } from '../audio/audio.ts';
 import { $, avatar, condCol, emblem, icon, roleTag, stars } from './widgets.ts';
+import { cloudBadge } from './accountUI.ts';
+import { guideHTML } from './guide.ts';
 
 export let screen = 'home';
-const NAV = [['home', 'Home'], ['roster', 'Roster'], ['training', 'Training'], ['market', 'Market'], ['facilities', 'Facilities'], ['league', 'League'], ['champions', 'Champions'], ['club', 'Club']];
+const NAV = [['home', 'Home'], ['roster', 'Roster'], ['training', 'Training'], ['market', 'Market'], ['facilities', 'Facilities'], ['league', 'League'], ['champions', 'Champions'], ['club', 'Club'], ['guide', 'Guide']];
 const por = (id: string, s: number, extra = '') => `<img src="${champPortrait(id)}" width="${s}" height="${s}" alt="${CH[id].name}" ${extra}>`;
 
 export function renderShell() {
@@ -22,6 +24,7 @@ export function renderShell() {
     <div class="stat"><span>Season ${G.season}</span><b>${weekLabel()}</b></div>
     <div class="stat"><span>Budget</span><b class="${G.money < 0 ? 'bad' : 'gold'}">${U.money(G.money)}</b></div>
     <div class="stat"><span>Fans</span><b>${G.fans.toLocaleString()}</b></div>
+    <span id="cloudSlot">${cloudBadge()}</span>
     <button class="btn small" data-act="audio" aria-label="Audio settings">${icon(audioState.muted ? 'mute' : 'sound')}<span>${audioState.muted ? 'Muted' : 'Audio'}</span></button>`;
   $('#nav').innerHTML = NAV.map(([k, n]) => `<button data-act="nav" data-v="${k}" class="${screen === k ? 'on' : ''}" ${screen === k ? 'aria-current="page"' : ''}>${icon(k)}<span>${n}</span></button>`).join('');
 }
@@ -110,14 +113,17 @@ export const SCREENS: Record<string, () => string> = {
         <p style="margin:10px 0 4px"><b class="gold">${c.skill.name}</b> <span class="muted">(${c.skill.cd}s)</span> — ${c.skill.desc}</p><p style="margin:4px 0"><b style="color:#ff9ad5">${c.ult.name}</b> <span class="muted">(${c.ult.cd}s)</span> — ${c.ult.desc}</p>
         <div class="stats3" style="margin-top:10px"><div><b>${s.pick}</b><span>Picks</span></div><div><b>${s.ban}</b><span>Bans</span></div><div><b>${s.games ? Math.round((s.win / s.games) * 100) + '%' : '–'}</b><span>Win rate</span></div></div></div>`; }).join('')}</div>`;
   },
+  guide() {
+    return `<div class="ptitle"><h1>Guide</h1><span class="muted">Everything about how Bannerfall works</span></div>${guideHTML(true)}`;
+  },
   club() {
     const f = G.finance.slice(-6).reverse();
     return `<div class="ptitle"><h1>Club</h1><span class="muted">Sponsor: ${G.sponsor ? U.esc(G.sponsor.name) : 'none yet'}</span></div>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
       <div class="card"><h3 style="font-size:22px">Finances</h3>${f.length ? `<table><tr><th>When</th><th class="n">Income</th><th class="n">Costs</th><th class="n">Net</th></tr>${f.map((x) => `<tr><td>${x.when}</td><td class="n good">${U.money(x.inc)}</td><td class="n bad">${U.money(x.exp)}</td><td class="n">${U.money(x.inc - x.exp)}</td></tr>`).join('')}</table>` : '<p class="muted">No weeks played yet.</p>'}</div>
       <div class="card"><h3 style="font-size:22px">Trophy room</h3>${G.history.length ? `<table><tr><th>Season</th><th>Champion</th><th>Your finish</th></tr>${G.history.map((h) => `<tr><td>${h.season}</td><td>${U.esc(h.champ)}</td><td>${h.place}${h.place === 1 ? ' 🏆' : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Your first season is under way.</p>'}</div>
-      <div class="card"><h3 style="font-size:22px">Save game</h3><p class="muted">The game saves automatically in this browser after every match. To move it to another device, copy the save code and import it there. Save codes from the original single-file Bannerfall also work.</p>
-        <div class="row"><button class="btn" data-act="export">Copy save code</button><button class="btn" data-act="import">Import save code</button><button class="btn danger" data-act="wipe">Quit to title</button></div></div>
+      <div class="card"><h3 style="font-size:22px">Save game</h3><p class="muted">The game saves automatically in this browser. Sign in to an account to keep this career in the cloud and continue it on any device. You can also move it by hand with a save code. Codes from the original single-file Bannerfall work too.</p>
+        <div class="row"><button class="btn primary" data-act="account">${icon('cloud')}<span>Account &amp; cloud saves</span></button><button class="btn" data-act="export">Copy save code</button><button class="btn" data-act="import">Import save code</button><button class="btn danger" data-act="wipe">Quit to title</button></div></div>
       </div>`;
   },
 };

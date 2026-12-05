@@ -43,7 +43,10 @@ export const store = {
   set(v: string) { try { if (globalThis.localStorage) localStorage.setItem(SAVE_KEY, v); else mem[SAVE_KEY] = v; } catch { /* storage full or blocked */ } },
   del() { try { if (globalThis.localStorage) localStorage.removeItem(SAVE_KEY); else delete mem[SAVE_KEY]; } catch { /* ignore */ } },
 };
-export function save() { if (G) store.set(JSON.stringify(G)); }
+let saveHook: ((json: string) => void) | null = null;
+/** Lets the UI layer react to saves (cloud sync) without the game logic knowing about it. */
+export function setSaveHook(fn: ((json: string) => void) | null) { saveHook = fn; }
+export function save() { if (!G) return; const json = JSON.stringify(G); store.set(json); if (saveHook) saveHook(json); }
 export function loadSave(str: string | null): boolean {
   try {
     const g = JSON.parse(str);

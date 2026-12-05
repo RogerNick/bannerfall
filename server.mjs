@@ -1,15 +1,22 @@
-// Zero-dependency static server for the built game (dist/). Used by `npm start` and Railway.
-// Files are read and pre-compressed once at startup; the game itself makes no network
-// requests beyond its own bundled assets, which the Content-Security-Policy enforces.
+// Zero-dependency server for the built game (dist/) plus the accounts API (/api/*).
+// Used by `npm start` and Railway. Static files are read and pre-compressed once at
+// startup; the game talks only to this same origin, which the CSP enforces.
 import { createServer } from 'node:http';
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, extname, resolve, sep } from 'node:path';
 import { gzipSync, brotliCompressSync, constants as Z } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { createApi } from './server/api.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), 'dist');
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
+// Account data. On Railway, attach a Volume: its mount path is picked up automatically.
+const DATA_DIR = resolve(process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || join(fileURLToPath(new URL('.', import.meta.url)), 'data'));
+if (process.env.RAILWAY_ENVIRONMENT && !process.env.RAILWAY_VOLUME_MOUNT_PATH && !process.env.DATA_DIR) {
+  console.warn('WARNING: no Railway Volume is attached. Accounts and cloud saves will be wiped on every deploy. Add a Volume to this service (any mount path).');
+}
+const api = createApi({ dataDir: DATA_DIR, trustProxy: !!(process.env.RAILWAY_ENVIRONMENT || process.env.TRUST_PROXY) });
 
 if (!existsSync(join(ROOT, 'index.html'))) {
   console.error('dist/index.html not found. Run `npm run build` first.');
@@ -64,7 +71,9 @@ const files = new Map();
   }
 })(ROOT);
 
-const server = createServer((req, res) => {
+const server = createServer(async (req, res) => {
+  for (const [k, v] of Object.entries(SECURITY)) res.setHeader(k, v);
+  if (req.url.startsWith('/api/')) { await api.handle(req, res); return; }
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }).end(); return; }
   let path;
   try { path = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
@@ -85,5 +94,5 @@ const server = createServer((req, res) => {
   res.writeHead(200, headers);
   res.end(req.method === 'HEAD' ? undefined : body);
 });
-server.listen(PORT, HOST, () => console.log(`Bannerfall serving ${files.size} files on http://${HOST}:${PORT}`));
-for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => server.close(() => process.exit(0)));
+server.listen(PORT, HOST, () => console.log(`Bannerfall serving ${files.size} files on http://${HOST}:${PORT} (account data in ${DATA_DIR})`));
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => server.close(() => { api.close(); process.exit(0); }));
