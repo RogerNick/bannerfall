@@ -1,0 +1,1828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bannerfall Arena Manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a night-time esports broadcast for a fantasy arena league — loud, glowing, confident.
+   IDEA: the game behaves like a stadium jumbotron plus a coach's war-room tablet.
+   PICTURE: the live arena canvas with chibi champions; on menus, a live AI match behind the title.
+   COLOUR and TYPE: deep indigo night, gold for the crown and money, each team's own colour; Saira Condensed + Barlow.
+   LAYOUT: top bar, side nav (bottom bar on phones), cards in a fluid grid; match screens take the full view. */
+:root{color-scheme:dark;--bg:#0a0d1c;--bg2:#10152a;--panel:#151b33;--panel2:#1b2342;--line:#2a3560;--ink:#eef1ff;--mute:#9aa4cc;--gold:#ffcf5a;--good:#4fe0a8;--bad:#ff5a6e;--blue:#3d8bff;--you:#3d8bff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#1d2550 0%,transparent 60%),var(--bg);color:var(--ink);font:15px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num,.disp{font-family:"Saira Condensed","Arial Narrow",Barlow,sans-serif;letter-spacing:.01em;line-height:1.05;margin:0}
+button{font:inherit;color:inherit}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;font-weight:600;transition:transform .08s,background .15s,border-color .15s}
+.btn:hover{border-color:#4a5a99;background:#222b52}.btn:active{transform:translateY(1px)}
+.btn:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.btn.primary{background:linear-gradient(180deg,#ffd978,#f0b43a);color:#241a02;border-color:#ffd978;font-family:"Saira Condensed","Arial Narrow",sans-serif;font-size:19px;font-weight:800}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.small{min-height:32px;padding:4px 10px;font-size:13px;border-radius:8px}
+.btn.danger{border-color:#6b2a3a;color:#ffb3bf}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+select,input[type=text]{background:var(--bg2);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:8px 10px;font:inherit;font-size:15px;min-height:38px}
+.card{background:linear-gradient(180deg,var(--panel),#121830);border:1px solid var(--line);border-radius:16px;padding:16px}
+.muted{color:var(--mute)}.gold{color:var(--gold)}.good{color:var(--good)}.bad{color:var(--bad)}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.grid{display:grid;gap:14px}
+.tag{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:700;border:1px solid currentColor}
+.bar{height:6px;border-radius:9px;background:#0b1024;overflow:hidden}.bar>i{display:block;height:100%;border-radius:9px}
+table{border-collapse:collapse;width:100%}th,td{padding:7px 8px;text-align:left;border-bottom:1px solid #222b4f}th{color:var(--mute);font-weight:600;font-size:13px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#title{position:fixed;inset:0;display:grid;place-items:center;overflow:hidden;z-index:50;background:#070912}
+#title canvas{position:absolute;inset:0;width:100%;height:100%;opacity:.55;filter:saturate(1.2)}
+#title .veil{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(7,9,18,.25),rgba(7,9,18,.92) 75%)}
+#title .box{position:relative;text-align:center;padding:24px;max-width:560px;width:100%}
+.logo{font-family:"Saira Condensed","Arial Narrow",sans-serif;font-weight:800;font-size:clamp(44px,9vw,100px);white-space:nowrap;line-height:.9;background:linear-gradient(180deg,#fff6d8,#ffcf5a 55%,#c98a1b);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 30px rgba(255,190,60,.35))}
+.logo small{display:block;font-size:.3em;color:#cfd7ff;-webkit-text-fill-color:#cfd7ff;margin-top:8px;font-weight:700}
+#title .menu{display:grid;gap:10px;margin-top:28px;justify-items:center}
+#title .menu .btn{width:min(320px,100%)}
+.newgame{background:rgba(16,21,42,.92);border:1px solid var(--line);border-radius:18px;padding:20px;text-align:left;display:grid;gap:14px;margin-top:20px}
+.swatches{display:flex;gap:8px;flex-wrap:wrap}.swatches button{width:36px;height:36px;border-radius:10px;border:2px solid transparent;cursor:pointer}.swatches button.on{border-color:#fff;box-shadow:0 0 0 2px #000 inset}
+.emblems{display:flex;gap:6px;flex-wrap:wrap}.emblems button{background:var(--bg2);border:2px solid var(--line);border-radius:10px;padding:4px;cursor:pointer;width:48px;height:52px}.emblems button.on{border-color:var(--gold)}
+</style>
+<div id="title"><canvas id="titleCv"></canvas><div class="veil"></div><div class="box" id="titleBox"></div></div>
+
+<style>
+#app{display:grid;grid-template-columns:220px 1fr;grid-template-rows:auto 1fr;min-height:100vh}
+#top{grid-column:1/-1;display:flex;align-items:center;gap:16px;padding:10px 18px;border-bottom:1px solid var(--line);background:rgba(10,13,28,.85);backdrop-filter:blur(8px);position:sticky;top:0;z-index:20;flex-wrap:wrap}
+#top .brand{font-family:"Saira Condensed";font-weight:800;font-size:24px;color:var(--gold)}
+#top .stat{display:flex;flex-direction:column;line-height:1.1}#top .stat b{font-family:"Saira Condensed";font-size:20px}#top .stat span{font-size:12px;color:var(--mute)}
+#nav{padding:14px 10px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:4px;position:sticky;top:61px;height:calc(100vh - 61px)}
+#nav button{display:flex;align-items:center;gap:10px;text-align:left;background:none;border:0;border-radius:10px;padding:10px 12px;cursor:pointer;color:var(--mute);font-weight:600;font-size:15px;min-height:44px}
+#nav button:hover{background:var(--panel);color:var(--ink)}#nav button.on{background:linear-gradient(90deg,rgba(255,207,90,.16),transparent);color:var(--gold);box-shadow:inset 3px 0 0 var(--gold)}
+#nav svg{width:20px;height:20px;flex:none}
+#main{padding:20px clamp(12px,2.5vw,32px) 90px;max-width:1280px;width:100%}
+.ptitle{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}.ptitle h1{font-size:clamp(30px,4vw,42px)}
+@media(max-width:820px){#app{grid-template-columns:1fr}#nav{position:fixed;bottom:0;left:0;right:0;top:auto;height:auto;flex-direction:row;overflow-x:auto;z-index:30;background:rgba(10,13,28,.96);border-right:0;border-top:1px solid var(--line);padding:6px}#nav button{flex:none;flex-direction:column;gap:2px;font-size:11px;padding:6px 10px}#nav button.on{box-shadow:inset 0 -3px 0 var(--gold)}}
+</style>
+<div id="app" hidden>
+  <header id="top"></header>
+  <nav id="nav"></nav>
+  <main id="main"></main>
+</div>
+
+<style>
+/* match screens */
+#match{position:fixed;inset:0;z-index:40;background:radial-gradient(1000px 500px at 50% -20%,#232c5e,transparent),var(--bg);overflow:auto;display:none}
+#match.on{display:block}
+.mwrap{max-width:1240px;margin:0 auto;padding:14px clamp(10px,2vw,24px) 30px}
+.scorebar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;background:linear-gradient(180deg,#151c3a,#0f1430);border:1px solid var(--line);border-radius:16px;padding:10px 16px}
+.scorebar .side{display:flex;align-items:center;gap:12px}.scorebar .side.r{justify-content:flex-end;text-align:right}
+.scorebar .tn{font-family:"Saira Condensed";font-weight:800;font-size:clamp(18px,2.4vw,26px)}
+.scorebar .big{font-family:"Saira Condensed";font-weight:800;font-size:clamp(36px,5vw,56px);line-height:1;min-width:1.4em;text-align:center}
+.clock{text-align:center}.clock .t{font-family:"Saira Condensed";font-size:28px;font-weight:800}.clock .s{font-size:12px;color:var(--mute)}
+.pips{display:flex;gap:4px}.pips i{width:12px;height:12px;border-radius:3px;background:#28305a}.pips i.w{background:var(--gold)}
+.stage{position:relative;margin-top:10px;border-radius:18px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.stage canvas{display:block;width:100%;aspect-ratio:1000/560}
+.feed{position:absolute;right:10px;top:10px;display:grid;gap:4px;justify-items:end;pointer-events:none}
+.feed div{background:rgba(8,10,22,.78);border-radius:8px;padding:3px 8px;font-size:13px;display:flex;align-items:center;gap:6px;animation:fin .25s}
+.feed img{width:22px;height:22px}
+@keyframes fin{from{opacity:0;transform:translateX(20px)}}
+.ultb{position:absolute;left:0;right:0;top:38%;display:flex;justify-content:center;pointer-events:none}
+.ultb div{font-family:"Saira Condensed";font-weight:800;font-size:clamp(20px,3.4vw,38px);padding:6px 28px;background:linear-gradient(90deg,transparent,rgba(8,10,22,.85) 20%,rgba(8,10,22,.85) 80%,transparent);animation:bn .3s;text-shadow:0 0 18px currentColor}
+.ultb div small{display:block;font-size:.45em;color:#fff;text-shadow:none;text-align:center}
+.ultb.side0{justify-content:flex-start}.ultb.side1{justify-content:flex-end}.ultb.top{top:8%}
+@keyframes bn{from{opacity:0;transform:scale(1.25)}}
+.pcards{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;margin-top:10px;align-items:start}
+.pcol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pc{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;display:grid;grid-template-columns:44px 1fr;gap:8px;align-items:center;position:relative}
+.pc.dead{opacity:.5}.pc img{width:44px;height:44px;border-radius:10px;background:#0b1024}
+.pc .nm{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pc .kda{font-family:"Saira Condensed";font-size:15px}
+.pc .cds{display:flex;gap:4px;margin-top:3px}.pc .cds span{font-size:10px;padding:0 5px;border-radius:5px;background:#0b1024;color:var(--mute)}.pc .cds span.rdy{background:#3a2f0a;color:var(--gold)}
+.pc .resp[hidden]{display:none}.pc .resp{position:absolute;left:8px;top:8px;width:44px;height:44px;display:grid;place-items:center;font-family:"Saira Condensed";font-weight:800;font-size:20px;background:rgba(0,0,0,.6);border-radius:10px}
+.ctrls{display:flex;flex-direction:column;gap:6px;align-items:center}
+.speed{display:flex;gap:4px}.speed .btn.on{border-color:var(--gold);color:var(--gold)}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;background:rgba(5,7,16,.72);backdrop-filter:blur(3px);animation:fin .3s}
+.result{text-align:center;padding:20px;max-width:720px;width:100%}
+.result h2{font-size:clamp(48px,8vw,84px);font-weight:800}
+/* draft */
+.draft{display:grid;grid-template-columns:240px 1fr 240px;gap:12px;margin-top:12px}
+.dslots{display:grid;gap:8px;align-content:start}
+.dslot{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:8px;display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:center;cursor:pointer;min-height:76px}
+.dslot.sel{border-color:var(--gold);box-shadow:0 0 0 3px rgba(255,207,90,.15)}
+.dslot .por{width:56px;height:56px;border-radius:12px;background:#0b1024;display:grid;place-items:center;overflow:hidden}.dslot .por img{width:56px;height:56px}
+.dslot.opp{cursor:default}
+.bans{display:flex;gap:6px;flex-wrap:wrap}.bans div{width:42px;height:42px;border-radius:10px;background:#0b1024;border:1px solid var(--line);position:relative;overflow:hidden}.bans img{width:42px;height:42px;filter:grayscale(1) brightness(.6)}.bans div::after{content:"";position:absolute;inset:0;background:linear-gradient(45deg,transparent 46%,var(--bad) 46% 54%,transparent 54%)}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.cc{background:linear-gradient(180deg,#1a2244,#121832);border:2px solid var(--line);border-radius:14px;padding:6px 6px 8px;text-align:center;cursor:pointer;position:relative;transition:transform .1s,border-color .1s}
+.cc:hover{transform:translateY(-2px);border-color:#4a5a99}.cc.sel{border-color:var(--gold);box-shadow:0 0 18px rgba(255,207,90,.3)}
+.cc.gone{opacity:.25;pointer-events:none;filter:grayscale(1)}
+.cc img{width:64px;height:64px;display:block;margin:0 auto}.cc b{display:block;font-size:14px}.cc .rl{font-size:11px;font-weight:700}
+.cc .m{position:absolute;top:5px;right:6px;font-family:"Saira Condensed";font-size:14px;font-weight:800;padding:0 5px;border-radius:6px;background:#0b1024}
+.turn{font-family:"Saira Condensed";font-weight:800;font-size:22px;text-align:center}
+.cdet{display:grid;grid-template-columns:72px 1fr;gap:12px;align-items:start}
+@media(max-width:900px){.draft{grid-template-columns:1fr 1fr}.draft .center{grid-column:1/-1;order:-1}.pcards{grid-template-columns:1fr}.ctrls{flex-direction:row;justify-content:center;flex-wrap:wrap}}
+@media(max-width:560px){.pc{grid-template-columns:1fr;padding:6px}.pc img{display:none}.pc .resp{left:auto;right:4px;top:4px;width:28px;height:28px;font-size:15px}.pc .nm{font-size:12px}.pc .nm span{display:block}.pc .cds{display:none}.scorebar .em{display:none}.scorebar{padding:8px}.feed{right:4px;top:4px;gap:2px}.feed div{font-size:10px;padding:1px 5px}.feed img{width:14px;height:14px}.feed div:nth-last-child(n+4){display:none}.ultb div{font-size:18px}}
+</style>
+<div id="match"><div class="mwrap" id="mwrap"></div></div>
+
+<style>
+.avatar{border-radius:12px;display:grid;place-items:center;font-family:"Saira Condensed";font-weight:800;color:#fff;flex:none;text-shadow:0 2px 6px rgba(0,0,0,.4)}
+.pcard{display:grid;gap:10px}
+.pcard .hd{display:flex;gap:12px;align-items:center}
+.stats3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}.stats3>div{background:var(--bg2);border-radius:10px;padding:6px}.stats3 b{font-family:"Saira Condensed";font-size:24px;display:block}.stats3 span{font-size:12px;color:var(--mute)}
+.mast{display:flex;gap:6px}.mast div{flex:1;background:var(--bg2);border-radius:10px;padding:4px;text-align:center;font-size:12px}.mast img{width:36px;height:36px;display:block;margin:0 auto}
+.stars{color:var(--gold);letter-spacing:1px}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1d2650;border:1px solid var(--gold);color:var(--ink);padding:10px 18px;border-radius:12px;z-index:100;animation:fin .25s;max-width:90vw}
+.modal{position:fixed;inset:0;background:rgba(4,6,14,.75);display:grid;place-items:center;z-index:90;padding:16px}
+.modal .card{max-width:640px;width:100%;max-height:90vh;overflow:auto}
+.ovr{font-family:"Saira Condensed";font-weight:800;font-size:30px;line-height:1;padding:6px 8px;border-radius:10px;background:#0b1024;min-width:52px;text-align:center}
+.news li{padding:8px 0;border-bottom:1px solid #222b4f;list-style:none}.news{padding:0;margin:0}
+.bracket{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:center}
+.mrow{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;background:var(--bg2);border-radius:10px;margin:4px 0}
+</style>
+<div id="modalRoot"></div>
+<script>
+// ===== Utilities =====
+const U = {
+  clamp: (v, a, b) => Math.max(a, Math.min(b, v)),
+  lerp: (a, b, t) => a + (b - a) * t,
+  dist: (a, b) => Math.hypot(a.x - b.x, a.y - b.y),
+  rnd: (a, b) => a + Math.random() * (b - a),
+  ri: (a, b) => Math.floor(a + Math.random() * (b - a + 1)),
+  pick: arr => arr[Math.floor(Math.random() * arr.length)],
+  shuffle: arr => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; },
+  esc: s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+  money: k => (k < 0 ? '-' : '') + '$' + (Math.abs(k) >= 1000 ? (Math.abs(k) / 1000).toFixed(2) + 'M' : Math.round(Math.abs(k)) + 'K'),
+  uid: (() => { let n = 1; return () => 'id' + (Date.now() % 1e7) + '_' + (n++); })(),
+};
+
+// ===== Roles =====
+const ROLES = {
+  Tank: { color: '#5aa9ff', icon: 'shield' },
+  Fighter: { color: '#ff8a3d', icon: 'sword' },
+  Assassin: { color: '#c46bff', icon: 'dagger' },
+  Marksman: { color: '#ffd23d', icon: 'bow' },
+  Mage: { color: '#ff4f7a', icon: 'orb' },
+  Support: { color: '#4fe0a8', icon: 'cross' },
+};
+
+// ===== Champions =====
+// look: body color, accent, weapon, hat
+const CHAMPS = [
+  { id: 'bulwark', name: 'Bulwark', role: 'Tank', hp: 1350, atk: 46, range: 42, ai: 1.1, spd: 88, armor: 40,
+    look: { body: '#6f8fb5', acc: '#e8eef7', weapon: 'shield', hat: 'helm' },
+    skill: { name: 'Shield Bash', cd: 7, desc: 'Dashes into an enemy, dealing damage and stunning for 1.2s.' },
+    ult: { name: 'Rally Wall', cd: 22, desc: 'Gains a huge shield, taunts nearby enemies and shields nearby allies.' } },
+  { id: 'golem', name: 'Golem', role: 'Tank', hp: 1500, atk: 50, range: 45, ai: 1.3, spd: 78, armor: 36,
+    look: { body: '#8a7b68', acc: '#5ef0c8', weapon: 'fist', hat: 'rock' },
+    skill: { name: 'Quake Slam', cd: 8, desc: 'Slams the ground, damaging and slowing nearby enemies.' },
+    ult: { name: 'Landslide', cd: 24, desc: 'Leaps onto the largest enemy cluster, stunning everyone hit.' } },
+  { id: 'berserker', name: 'Berserker', role: 'Fighter', hp: 1080, atk: 70, range: 46, ai: 0.9, spd: 96, armor: 20,
+    look: { body: '#b5452f', acc: '#f2c28a', weapon: 'axe', hat: 'horns' },
+    skill: { name: 'Whirlwind', cd: 7, desc: 'Spins, hitting all nearby enemies and healing for part of the damage.' },
+    ult: { name: 'Bloodrage', cd: 22, desc: 'For 6s gains attack speed, lifesteal and move speed.' } },
+  { id: 'lancer', name: 'Lancer', role: 'Fighter', hp: 920, atk: 72, range: 62, ai: 1.0, spd: 100, armor: 22,
+    look: { body: '#2f7a6b', acc: '#ffd36b', weapon: 'lance', hat: 'plume' },
+    skill: { name: 'Piercing Dash', cd: 6, desc: 'Dashes forward, damaging every enemy in the path.' },
+    ult: { name: 'Dragon Charge', cd: 24, desc: 'A long charge that knocks up and heavily damages enemies in a line.' } },
+  { id: 'duelist', name: 'Duelist', role: 'Fighter', hp: 980, atk: 60, range: 48, ai: 0.8, spd: 104, armor: 18,
+    look: { body: '#d9d2c3', acc: '#d93a4a', weapon: 'rapier', hat: 'tricorn' },
+    skill: { name: 'Riposte', cd: 8, desc: 'Parries for 1.5s, ignoring attacks and striking back.' },
+    ult: { name: 'Blade Storm', cd: 22, desc: 'Unleashes five lightning-fast strikes on one target.' } },
+  { id: 'shade', name: 'Shade', role: 'Assassin', hp: 730, atk: 82, range: 40, ai: 0.8, spd: 116, armor: 10,
+    look: { body: '#2a2340', acc: '#9d7bff', weapon: 'scythe', hat: 'hood' },
+    skill: { name: 'Shadowstep', cd: 6, desc: 'Blinks behind the weakest enemy; next hit deals bonus damage.' },
+    ult: { name: 'Reaper', cd: 20, desc: 'Executes a wounded enemy. A kill resets Shadowstep.' } },
+  { id: 'viper', name: 'Viper', role: 'Assassin', hp: 840, atk: 72, range: 44, ai: 0.7, spd: 112, armor: 16,
+    look: { body: '#3f6b2a', acc: '#c6ff4a', weapon: 'daggers', hat: 'mask' },
+    skill: { name: 'Venom Fang', cd: 6, desc: 'Poisons the target, dealing heavy damage over 5s.' },
+    ult: { name: 'Smoke Veil', cd: 22, desc: 'Vanishes for 4s, becoming untargetable and dealing +50% damage.' } },
+  { id: 'ranger', name: 'Ranger', role: 'Marksman', hp: 690, atk: 63, range: 260, ai: 1.0, spd: 96, armor: 8,
+    look: { body: '#4f7d3a', acc: '#e9d8a6', weapon: 'bow', hat: 'feather' },
+    skill: { name: 'Volley', cd: 7, desc: 'Fires three arrows at enemies in range.' },
+    ult: { name: 'Hawkeye Shot', cd: 22, desc: 'Aims, then fires a map-wide shot at the weakest enemy.' } },
+  { id: 'gunner', name: 'Gunner', role: 'Marksman', hp: 710, atk: 47, range: 230, ai: 0.55, spd: 92, armor: 10,
+    look: { body: '#7a5634', acc: '#ffb13d', weapon: 'gun', hat: 'goggles' },
+    skill: { name: 'Tumble', cd: 5, desc: 'Rolls away from an attacker; next shot deals bonus damage.' },
+    ult: { name: 'Rocket Barrage', cd: 24, desc: 'Fires six explosive rockets at the enemy team.' } },
+  { id: 'pyro', name: 'Pyro', role: 'Mage', hp: 660, atk: 58, range: 220, ai: 1.2, spd: 90, armor: 8,
+    look: { body: '#8c2a1e', acc: '#ff9a2e', weapon: 'staff_fire', hat: 'wizard' },
+    skill: { name: 'Fireball', cd: 5, desc: 'Hurls a fireball that explodes on impact.' },
+    ult: { name: 'Meteor', cd: 24, desc: 'Calls a meteor onto the enemy cluster after a short delay.' } },
+  { id: 'frost', name: 'Frost', role: 'Mage', hp: 690, atk: 58, range: 220, ai: 1.2, spd: 90, armor: 10,
+    look: { body: '#3c6ea8', acc: '#bff3ff', weapon: 'staff_ice', hat: 'crown_ice' },
+    skill: { name: 'Ice Lance', cd: 6, desc: 'Pierces a target, dealing damage and slowing it.' },
+    ult: { name: 'Blizzard', cd: 24, desc: 'Creates a storm zone that damages and slows heavily.' } },
+  { id: 'storm', name: 'Storm', role: 'Mage', hp: 650, atk: 56, range: 230, ai: 1.1, spd: 92, armor: 8,
+    look: { body: '#3b3f8f', acc: '#7fe8ff', weapon: 'staff_storm', hat: 'spikes' },
+    skill: { name: 'Chain Lightning', cd: 6, desc: 'Lightning that bounces between up to four enemies.' },
+    ult: { name: 'Thunderstrike', cd: 24, desc: 'Strikes every enemy with lightning, stunning briefly.' } },
+  { id: 'hexer', name: 'Hexer', role: 'Mage', hp: 700, atk: 58, range: 210, ai: 1.15, spd: 92, armor: 10,
+    look: { body: '#4a2a4f', acc: '#ff5fd2', weapon: 'staff_hex', hat: 'witch' },
+    skill: { name: 'Curse', cd: 6, desc: 'Curses a target: damage, and it takes +25% damage for 4s.' },
+    ult: { name: 'Doom', cd: 22, desc: 'Marks an enemy; after 2.5s the mark detonates for huge damage.' } },
+  { id: 'cleric', name: 'Cleric', role: 'Support', hp: 820, atk: 40, range: 200, ai: 1.2, spd: 90, armor: 15,
+    look: { body: '#e9e2cf', acc: '#ffd84a', weapon: 'mace', hat: 'halo' },
+    skill: { name: 'Mend', cd: 4, desc: 'Heals the most wounded ally.' },
+    ult: { name: 'Sanctuary', cd: 26, desc: 'Heals all allies and cleanses their debuffs.' } },
+  { id: 'bard', name: 'Bard', role: 'Support', hp: 830, atk: 42, range: 210, ai: 1.1, spd: 96, armor: 15,
+    look: { body: '#b0577e', acc: '#ffe08a', weapon: 'lute', hat: 'beret' },
+    skill: { name: 'Tempo', cd: 7, desc: 'Allies nearby gain speed and attack speed and heal a little.' },
+    ult: { name: 'Lullaby', cd: 26, desc: 'Puts nearby enemies to sleep for 1.6s.' } },
+  { id: 'warden', name: 'Warden', role: 'Support', hp: 920, atk: 45, range: 180, ai: 1.2, spd: 90, armor: 22,
+    look: { body: '#5b6b4a', acc: '#9ff0ff', weapon: 'totem', hat: 'antlers' },
+    skill: { name: 'Aegis', cd: 6, desc: 'Shields the most wounded ally.' },
+    ult: { name: 'Bastion', cd: 26, desc: 'Makes an ally invulnerable for 2.5s and shields the team.' } },
+];
+const CH = Object.fromEntries(CHAMPS.map(c => [c.id, c]));
+
+// ===== Names =====
+const FIRST = ['Kai','Rin','Jax','Milo','Sora','Nova','Zed','Ash','Luca','Ivy','Remy','Theo','Yuna','Leo','Mira','Finn','Hana','Axel','Juno','Ezra','Kian','Noa','Tess','Vik','Oren','Lux','Dax','Suki','Bram','Cleo','Niko','Rhea','Toma','Wren','Iker','Ayla','Soren','Mika','Raf','Zoe'];
+const TAGS = ['Blaze','Frosty','Vortex','Echo','Rogue','Kairos','Nyx','Saber','Pulse','Drift','Havoc','Zenith','Raven','Glint','Onyx','Ember','Tempest','Mirage','Specter','Atlas','Quill','Fang','Halo','Comet','Static','Bolt','Lynx','Riot','Sly','Titan','Wisp','Rune','Jolt','Grim','Crux','Nimbus','Viper','Torque','Kestrel','Sable','Flux','Myth','Brick','Lotus','Cinder','Hex','Volt','Shiver','Talon','Prism','Rook','Ghost','Ace','Nomad','Dune','Orbit','Pike','Sprout','Mango','Turbo'];
+const TEAM_NAMES = [
+  ['Iron Wolves', 'IWV'], ['Crimson Owls', 'COW'], ['Sky Serpents', 'SKY'], ['Golden Lions', 'GLD'],
+  ['Night Ravens', 'NRV'], ['Storm Giants', 'STG'], ['Jade Dragons', 'JDE'], ['Frost Bears', 'FRB'],
+  ['Solar Foxes', 'SFX'], ['Void Sharks', 'VSH'], ['Ember Hawks', 'EMB'], ['Thunder Rams', 'TRM'],
+];
+const TEAM_COLORS = ['#3d8bff','#ff3d5a','#2ee6a6','#ffc531','#a970ff','#ff7a2e','#22d3ee','#f472b6','#9be15d','#e2e8f0'];
+const EMBLEMS = ['wolf','star','bolt','crown','wing','flame','fang','gem'];
+
+const TRAITS = {
+  Clutch: 'Plays 12% better in overtime and deciding games.',
+  Aggressive: '+8% damage, -5% defense.',
+  Anchor: '+10% defense when playing Tank or Support.',
+  Sniper: '+10% damage on Marksman and Mage.',
+  Playmaker: 'Skills and ultimates recharge 12% faster.',
+  Duelist: '+10% damage on Fighter and Assassin.',
+  Ironman: 'Loses less condition from matches and training.',
+  Prodigy: 'Trains 40% faster.',
+  Shotcaller: 'Teammates deal +4% damage.',
+  Veteran: 'Steady: no condition penalty below 60.',
+};
+
+function genPlayer(tier = 0.5, ageMin = 17, ageMax = 27) {
+  const age = U.ri(ageMin, ageMax);
+  const base = 38 + tier * 40;
+  const atk = Math.round(U.clamp(base + U.rnd(-12, 12), 25, 95));
+  const def = Math.round(U.clamp(base + U.rnd(-12, 12), 25, 95));
+  const mastery = {};
+  CHAMPS.forEach(c => mastery[c.id] = Math.round(U.rnd(5, 35)));
+  // favorite role & champs
+  const favs = U.shuffle(CHAMPS).slice(0, U.ri(2, 4));
+  favs.forEach((c, i) => mastery[c.id] = Math.round(U.clamp(45 + tier * 35 + U.rnd(-10, 15) - i * 6, 20, 99)));
+  const pot = Math.round(U.clamp((age < 21 ? U.rnd(55, 99) : age < 25 ? U.rnd(45, 85) : U.rnd(35, 70)), 30, 99));
+  const ovr = (atk + def) / 2;
+  const p = {
+    id: U.uid(), name: U.pick(FIRST), tag: U.pick(TAGS) + (Math.random() < 0.18 ? U.ri(1, 99) : ''),
+    age, atk, def, pot, mastery,
+    trait: Math.random() < 0.65 ? U.pick(Object.keys(TRAITS)) : null,
+    cond: 100, salary: 0, years: U.ri(1, 3),
+    hue: U.ri(0, 359),
+    stats: { k: 0, d: 0, a: 0, games: 0, mvp: 0, dmg: 0 }, career: { k: 0, d: 0, a: 0, games: 0, mvp: 0, titles: 0 },
+  };
+  p.salary = salaryFor(p);
+  return p;
+}
+function ovr(p) { return Math.round((p.atk + p.def) / 2); }
+function salaryFor(p) {
+  const o = ovr(p);
+  return Math.max(4, Math.round(Math.pow(Math.max(0, o - 30), 1.7) / 14 + (p.pot - 50) / 10));
+}
+function signFee(p) { return Math.round(salaryFor(p) * 6 + Math.max(0, p.pot - 60) * 1.5); }
+function topChamps(p, n = 3) { return Object.entries(p.mastery).sort((a, b) => b[1] - a[1]).slice(0, n).map(e => e[0]); }
+
+// ===== Battle engine =====
+let PATCH = {};
+const ARENA = { W: 1000, H: 560,
+  bases: [{ x: 70, y: 280 }, { x: 930, y: 280 }],
+  pillars: [{ x: 330, y: 150, r: 30 }, { x: 670, y: 150, r: 30 }, { x: 330, y: 410, r: 30 }, { x: 670, y: 410, r: 30 }],
+  crown: { x: 500, y: 280 },
+};
+const TACTICS = {
+  balanced: { name: 'Balanced', retreat: 0.22, crownR: 200, cap: 1.0, desc: 'Fights smart and contests the Crown when it is safe.' },
+  aggressive: { name: 'Aggressive', retreat: 0.13, crownR: 120, cap: 0.9, desc: 'Chases kills and rarely backs off. Higher risk, higher reward.' },
+  objective: { name: 'Objective', retreat: 0.3, crownR: 320, cap: 1.3, desc: 'Plays safe, prioritises Crowns and captures them faster.' },
+};
+
+class Battle {
+  // teams: [{name,color,tactic,bonus,picks:[{champ,player}]}]
+  constructor(teams, opts = {}) {
+    this.teams = teams; this.opts = opts;
+    this.t = 0; this.len = 60; this.otMax = 30; this.ot = false;
+    this.score = [0, 0]; this.done = false; this.winner = -1;
+    this.units = []; this.projs = []; this.zones = []; this.ev = []; this.feed = [];
+    this.crown = { active: false, prog: [0, 0], spawns: [20, 44], idx: 0 };
+    this.crownBuff = [0, 0];
+    this.crowns = [0, 0];
+    teams.forEach((tm, ti) => {
+      const shot = tm.picks.some(pk => pk.player.trait === 'Shotcaller') ? 1.04 : 1;
+      tm.picks.forEach((pk, i) => this.units.push(this.makeUnit(ti, pk, i, shot * (tm.bonus || 1), tm.tactic || 'balanced')));
+    });
+  }
+  makeUnit(team, pk, i, teamM, tactic) {
+    const c = CH[pk.champ], p = pk.player;
+    let cond = p.trait === 'Veteran' ? Math.max(60, p.cond) : p.cond;
+    const mast = p.mastery[c.id] || 0;
+    let dmgM = (0.7 + p.atk * 0.006) * (0.9 + mast * 0.002) * (0.85 + cond * 0.0015) * teamM;
+    let takenM = (1.3 - p.def * 0.006) / (0.9 + mast * 0.002) / (0.85 + cond * 0.0015);
+    let cdM = 1;
+    const pm = PATCH[c.id] || { hp: 1, atk: 1 };
+    dmgM *= pm.atk;
+    const tr = p.trait;
+    if (tr === 'Aggressive') { dmgM *= 1.08; takenM *= 1.05; }
+    if (tr === 'Anchor' && (c.role === 'Tank' || c.role === 'Support')) takenM *= 0.9;
+    if (tr === 'Sniper' && (c.role === 'Marksman' || c.role === 'Mage')) dmgM *= 1.1;
+    if (tr === 'Duelist' && (c.role === 'Fighter' || c.role === 'Assassin')) dmgM *= 1.1;
+    if (tr === 'Playmaker') cdM = 0.88;
+    if (tr === 'Clutch' && this.opts.decider) { dmgM *= 1.12; takenM *= 0.9; }
+    const b = ARENA.bases[team];
+    const u = {
+      id: team * 10 + i, team, c, p, name: p.tag, tactic: TACTICS[tactic],
+      x: b.x + (team ? -30 : 30), y: b.y + (i - 1) * 60, r: 17,
+      hp: Math.round(c.hp * pm.hp), maxHp: Math.round(c.hp * pm.hp), dmgM, takenM, cdM,
+      atkT: Math.random() * 0.5, sk: c.skill.cd * (0.3 + Math.random() * 0.4), ul: c.ult.cd * 0.55 + Math.random() * 3,
+      face: team ? -1 : 1, swing: 0, hurt: 0, cast: 0, walk: Math.random() * 10, moving: false,
+      st: {}, dead: false, resp: 0, retreat: false, recent: [], target: null, retgt: 0, dotAcc: 0, channel: null,
+      stats: { k: 0, d: 0, a: 0, dmg: 0, heal: 0, taken: 0 },
+    };
+    return u;
+  }
+  // ---------- helpers ----------
+  alive(u) { return !u.dead; }
+  enemies(u, vis = true) { return this.units.filter(e => e.team !== u.team && !e.dead && (!vis || !(e.st.invis > 0))); }
+  allies(u, self = true) { return this.units.filter(a => a.team === u.team && !a.dead && (self || a !== u)); }
+  inR(x, y, r, team, vis = true) { return this.units.filter(e => e.team === team && !e.dead && (!vis || !(e.st.invis > 0)) && Math.hypot(e.x - x, e.y - y) <= r + e.r); }
+  hpPct(u) { return u.hp / u.maxHp; }
+  cluster(u, maxR, rad) {
+    let best = null, bc = 0;
+    for (const e of this.enemies(u)) {
+      if (U.dist(u, e) > maxR) continue;
+      const n = this.inR(e.x, e.y, rad, e.team).length;
+      if (n > bc) { bc = n; best = e; }
+    }
+    return best ? { x: best.x, y: best.y, n: bc } : null;
+  }
+  blink(u, x, y) {
+    const fx = u.x, fy = u.y;
+    u.x = U.clamp(x, 30, ARENA.W - 30); u.y = U.clamp(y, 30, ARENA.H - 30);
+    this.ev.push({ k: 'dash', x1: fx, y1: fy, x2: u.x, y2: u.y, col: u.c.look.acc });
+  }
+  get otTime() { return this.ot ? this.t - this.len : 0; }
+
+  // ---------- combat ----------
+  damage(src, tgt, amt, o = {}) {
+    if (!tgt || tgt.dead) return 0;
+    if (tgt.st.inv > 0) { this.ev.push({ k: 'txt', x: tgt.x, y: tgt.y - 30, s: 'IMMUNE', col: '#ffe9a0' }); return 0; }
+    if (tgt.st.parry > 0 && o.basic) {
+      this.ev.push({ k: 'txt', x: tgt.x, y: tgt.y - 30, s: 'PARRY', col: '#fff' });
+      this.ev.push({ k: 'slash', x: src.x, y: src.y, col: tgt.c.look.acc });
+      this.damage(tgt, src, tgt.c.atk * tgt.dmgM * 1.2, {});
+      return 0;
+    }
+    let a = amt * tgt.takenM * 100 / (100 + tgt.c.armor);
+    if (tgt.st.cursed > 0) a *= 1.25;
+    if (this.crownBuff[src.team] > this.t) a *= 1.2;
+    if (src.st.invis > 0) a *= 1.5;
+    if (this.ot && src.p.trait === 'Clutch' && !this.opts.decider) a *= 1.12;
+    if (tgt.st.shield > 0) {
+      const ab = Math.min(tgt.st.shield, a); tgt.st.shield -= ab; a -= ab;
+      if (ab > 0 && !o.dot) this.ev.push({ k: 'shieldhit', x: tgt.x, y: tgt.y });
+    }
+    if (a <= 0) return 0;
+    tgt.hp -= a; tgt.hurt = 0.18; tgt.stats.taken += a; src.stats.dmg += a;
+    tgt.recent.push({ id: src.id, t: this.t });
+    if (src.st.rage > 0 && o.basic) this.heal(src, src, a * 0.35, true);
+    if (o.dot) { tgt.dotAcc += a; if (tgt.dotAcc > 18) { this.ev.push({ k: 'num', x: tgt.x, y: tgt.y - 26, v: tgt.dotAcc, col: o.col || '#b6ff5c' }); tgt.dotAcc = 0; } }
+    else this.ev.push({ k: 'num', x: tgt.x, y: tgt.y - 26, v: a, col: o.big ? '#ffde59' : '#ffffff', big: o.big });
+    if (tgt.hp <= 0) { this.kill(src, tgt); return -1; }
+    return a;
+  }
+  heal(src, tgt, amt, quiet) {
+    if (!tgt || tgt.dead) return;
+    const add = Math.min(amt, tgt.maxHp - tgt.hp);
+    if (add <= 0) return;
+    tgt.hp += add; src.stats.heal += add;
+    if (!quiet || add > 30) this.ev.push({ k: 'num', x: tgt.x, y: tgt.y - 26, v: add, col: '#5dffa8', heal: true });
+  }
+  kill(src, tgt) {
+    tgt.dead = true; tgt.hp = 0;
+    tgt.resp = Math.min(9, 4 + this.t / 15);
+    tgt.stats.d++;
+    const killer = src.team !== tgt.team ? src : null;
+    if (killer) { killer.stats.k++; this.score[killer.team]++; }
+    else { this.score[1 - tgt.team]++; }
+    const seen = new Set();
+    for (const r of tgt.recent) {
+      if (this.t - r.t > 7 || seen.has(r.id) || (killer && r.id === killer.id)) continue;
+      const a = this.units.find(x => x.id === r.id);
+      if (a && a.team !== tgt.team) { a.stats.a++; seen.add(r.id); }
+    }
+    tgt.recent = []; tgt.st = {}; tgt.channel = null; tgt.target = null; tgt.retreat = false;
+    this.ev.push({ k: 'death', x: tgt.x, y: tgt.y, col: this.teams[tgt.team].color, champ: tgt.c.id });
+    this.feed.push({ t: this.t, killer: killer || src, victim: tgt });
+    if (this.feed.length > 6) this.feed.shift();
+  }
+  basic(u, tgt) {
+    const c = u.c;
+    let dmg = c.atk * u.dmgM;
+    if (u.st.nextBonus) { dmg += u.st.nextBonus * u.dmgM; u.st.nextBonus = 0; }
+    u.swing = 0.22; u.face = tgt.x >= u.x ? 1 : -1;
+    if (c.range > 100) {
+      const kinds = { Marksman: c.id === 'gunner' ? 'bullet' : 'arrow', Mage: 'bolt', Support: 'orb' };
+      this.projs.push({ x: u.x + u.face * 14, y: u.y - 10, tgt, spd: c.id === 'gunner' ? 900 : 620, col: c.look.acc, kind: kinds[c.role] || 'orb',
+        hit: () => this.damage(u, tgt, dmg, { basic: true }) });
+    } else {
+      this.damage(u, tgt, dmg, { basic: true });
+      this.ev.push({ k: 'slash', x: tgt.x, y: tgt.y, col: c.look.acc, dir: u.face });
+    }
+  }
+  // ---------- skills ----------
+  castSkill(u, ult) {
+    const c = u.c, T = u.target, A = c.atk * u.dmgM, d = T ? U.dist(u, T) : 1e9;
+    const en = this.enemies(u), ot = 1 - u.team;
+    const say = () => { u.cast = 0.4; this.ev.push({ k: ult ? 'ult' : 'skill', u, name: ult ? c.ult.name : c.skill.name, col: c.look.acc, x: u.x, y: u.y }); };
+    const id = c.id;
+    if (!ult) switch (id) {
+      case 'bulwark': if (T && d < 180) { this.blink(u, T.x - (T.x - u.x) / d * 28, T.y - (T.y - u.y) / d * 28); say(); this.damage(u, T, 60 + A * 0.6); T.st.stun = 1.2; this.ev.push({ k: 'ring', x: T.x, y: T.y, r: 40, col: '#bcd8ff' }); return true; } break;
+      case 'golem': { const h = this.inR(u.x, u.y, 110, ot); if (h.length) { say(); h.forEach(e => { this.damage(u, e, 70 + A * 0.6); e.st.slow = 2; e.st.slowF = 0.4; }); this.ev.push({ k: 'ring', x: u.x, y: u.y, r: 110, col: c.look.acc, shake: 4 }); return true; } } break;
+      case 'berserker': { const h = this.inR(u.x, u.y, 95, ot); if (h.length) { say(); let tot = 0; h.forEach(e => { const v = this.damage(u, e, 110 + A * 0.4); if (v > 0) tot += v; }); this.heal(u, u, tot * 0.3); this.ev.push({ k: 'spin', x: u.x, y: u.y, r: 95, col: '#ff6a4a' }); return true; } } break;
+      case 'lancer': if (T && d < 210) { const L = Math.min(d + 20, 190), nx = (T.x - u.x) / d, ny = (T.y - u.y) / d; const x1 = u.x, y1 = u.y; say(); this.blink(u, u.x + nx * L, u.y + ny * L); this.lineHit(u, x1, y1, u.x, u.y, 36, e => this.damage(u, e, 90 + A * 0.4)); return true; } break;
+      case 'duelist': if (en.some(e => U.dist(u, e) < 120) && u.hp < u.maxHp * 0.85) { say(); u.st.parry = 1.5; this.ev.push({ k: 'ring', x: u.x, y: u.y, r: 30, col: '#fff' }); return true; } break;
+      case 'shade': { const vs = en.filter(e => U.dist(u, e) < 350).sort((a, b) => this.hpPct(a) - this.hpPct(b)); if (vs.length) { const v = vs[0], dd = U.dist(u, v) || 1; say(); this.blink(u, v.x + (v.x - u.x) / dd * 26, v.y + (v.y - u.y) / dd * 26); u.st.nextBonus = 110; u.target = v; u.atkT = 0; return true; } } break;
+      case 'viper': if (T && d < 70) { say(); T.st.poison = 5; T.st.poisonDps = 40 * u.dmgM; T.st.poisonBy = u; this.ev.push({ k: 'burst', x: T.x, y: T.y, col: '#b6ff5c', n: 10 }); return true; } break;
+      case 'ranger': { const h = en.filter(e => U.dist(u, e) <= c.range + 20); if (h.length) { say(); for (let i = 0; i < 3; i++) { const e = U.pick(h); this.projs.push({ x: u.x, y: u.y - 10, tgt: e, spd: 700, col: '#fff3c4', kind: 'arrow', delay: i * 0.12, hit: () => this.damage(u, e, 70 * u.dmgM) }); } return true; } } break;
+      case 'gunner': { const m = en.find(e => U.dist(u, e) < 110); if (m) { const dd = U.dist(u, m) || 1; say(); this.blink(u, u.x + (u.x - m.x) / dd * 140, u.y + (u.y - m.y) / dd * 140); u.st.nextBonus = 80; return true; } } break;
+      case 'pyro': if (T && d <= c.range + 10) { say(); const tx = T; this.projs.push({ x: u.x, y: u.y - 12, tgt: tx, spd: 480, col: '#ff8a1e', kind: 'fireball', big: true, hit: () => { this.inR(tx.x, tx.y, 70, ot, false).forEach(e => this.damage(u, e, 140 * u.dmgM)); this.ev.push({ k: 'explode', x: tx.x, y: tx.y, r: 70, col: '#ff7a1e', shake: 3 }); } }); return true; } break;
+      case 'frost': if (T && d <= c.range + 10) { say(); this.projs.push({ x: u.x, y: u.y - 12, tgt: T, spd: 700, col: '#bff3ff', kind: 'lance', big: true, hit: () => { this.damage(u, T, 120 * u.dmgM); T.st.slow = 2.5; T.st.slowF = 0.5; this.ev.push({ k: 'burst', x: T.x, y: T.y, col: '#bff3ff', n: 12 }); } }); return true; } break;
+      case 'storm': if (T && d <= c.range + 10) { say(); let cur = u, tgt = T, dmg = 110 * u.dmgM; const hit = new Set(); for (let i = 0; i < 4 && tgt; i++) { hit.add(tgt); this.ev.push({ k: 'bolt', x1: cur.x, y1: cur.y - 10, x2: tgt.x, y2: tgt.y - 10, col: '#7fe8ff' }); this.damage(u, tgt, dmg); dmg *= 0.8; cur = tgt; tgt = this.enemies(u).filter(e => !hit.has(e) && U.dist(cur, e) < 190).sort((a, b) => U.dist(cur, a) - U.dist(cur, b))[0]; } return true; } break;
+      case 'hexer': if (T && d <= c.range + 10) { say(); this.damage(u, T, 80 * u.dmgM); T.st.cursed = 4; this.ev.push({ k: 'burst', x: T.x, y: T.y, col: '#ff5fd2', n: 12 }); return true; } break;
+      case 'cleric': { const a = this.allies(u).filter(x => U.dist(u, x) < 260 && this.hpPct(x) < 0.8).sort((p, q) => this.hpPct(p) - this.hpPct(q))[0]; if (a) { say(); this.heal(u, a, 150 + A * 1.2); this.ev.push({ k: 'healfx', x: a.x, y: a.y }); return true; } } break;
+      case 'bard': if (en.some(e => U.dist(u, e) < 320)) { say(); this.allies(u).filter(a => U.dist(u, a) < 260).forEach(a => { a.st.tempo = 4; this.heal(u, a, 60); }); this.ev.push({ k: 'ring', x: u.x, y: u.y, r: 260, col: '#ffe08a' }); return true; } break;
+      case 'warden': { const a = this.allies(u).filter(x => U.dist(u, x) < 260 && this.hpPct(x) < 0.75).sort((p, q) => this.hpPct(p) - this.hpPct(q))[0]; if (a) { say(); a.st.shield = (a.st.shield || 0) + 200 * u.dmgM; a.st.shieldT = 4; this.ev.push({ k: 'ring', x: a.x, y: a.y, r: 30, col: '#9ff0ff' }); return true; } } break;
+    }
+    else switch (id) {
+      case 'bulwark': { const h = this.inR(u.x, u.y, 170, ot); if (h.length >= 2 || (h.length && u.hp < u.maxHp * 0.7)) { say(); u.st.shield = 450; u.st.shieldT = 4; h.forEach(e => { e.st.taunt = 2; e.st.tauntBy = u; }); this.allies(u, false).filter(a => U.dist(a, u) < 180).forEach(a => { a.st.shield = (a.st.shield || 0) + 150; a.st.shieldT = 4; }); this.ev.push({ k: 'ring', x: u.x, y: u.y, r: 170, col: '#bcd8ff', shake: 6 }); return true; } } break;
+      case 'golem': { const cl = this.cluster(u, 330, 130); if (cl && (cl.n >= 2 || u.ulWait > 6)) { say(); this.blink(u, cl.x, cl.y); this.inR(cl.x, cl.y, 130, ot).forEach(e => { this.damage(u, e, 150 + A, { big: true }); e.st.stun = 1.4; }); this.ev.push({ k: 'explode', x: cl.x, y: cl.y, r: 130, col: '#5ef0c8', shake: 10 }); return true; } } break;
+      case 'berserker': if (T && d < 130) { say(); u.st.rage = 6; this.ev.push({ k: 'burst', x: u.x, y: u.y, col: '#ff3b2e', n: 24 }); return true; } break;
+      case 'lancer': if (T && d < 380) { const nx = (T.x - u.x) / d, ny = (T.y - u.y) / d, x1 = u.x, y1 = u.y; say(); this.blink(u, u.x + nx * Math.min(400, d + 80), u.y + ny * Math.min(400, d + 80)); this.lineHit(u, x1, y1, u.x, u.y, 44, e => { this.damage(u, e, 200 + A, { big: true }); e.st.stun = 1; }); this.ev.push({ k: 'shake', v: 8 }); return true; } break;
+      case 'duelist': if (T && d < 90) { say(); for (let i = 0; i < 5; i++) { if (T.dead) break; this.damage(u, T, 42 + A * 0.5, { big: i === 4 }); } this.ev.push({ k: 'flurry', x: T.x, y: T.y, col: '#ff4a5a' }); return true; } break;
+      case 'shade': { const v = en.filter(e => U.dist(u, e) < 420 && this.hpPct(e) < 0.45).sort((a, b) => a.hp - b.hp)[0]; if (v) { say(); this.blink(u, v.x - 24 * (v.x > u.x ? 1 : -1), v.y); const r = this.damage(u, v, 220 + A + (v.maxHp - v.hp) * 0.35, { big: true }); if (r === -1) { u.sk = 0; this.ev.push({ k: 'txt', x: u.x, y: u.y - 40, s: 'RESET', col: '#c9b2ff' }); } this.ev.push({ k: 'reap', x: v.x, y: v.y }); return true; } } break;
+      case 'viper': if (T && (d < 200) && (u.hp < u.maxHp * 0.6 || this.hpPct(T) < 0.7)) { say(); u.st.invis = 4; this.ev.push({ k: 'smoke', x: u.x, y: u.y }); return true; } break;
+      case 'ranger': { const v = en.filter(e => this.hpPct(e) < 0.65).sort((a, b) => a.hp - b.hp)[0]; if (v) { say(); u.channel = { t: 0.9, fn: () => { const tv = v.dead ? this.enemies(u).sort((a, b) => a.hp - b.hp)[0] : v; if (!tv) return; this.projs.push({ x: u.x, y: u.y - 12, tgt: tv, spd: 1800, col: '#fff', kind: 'snipe', big: true, hit: () => this.damage(u, tv, 260 * u.dmgM, { big: true }) }); this.ev.push({ k: 'shake', v: 4 }); } }; return true; } } break;
+      case 'gunner': { const h = en.filter(e => U.dist(u, e) < 330); if (h.length) { say(); for (let i = 0; i < 6; i++) { const e = U.pick(h); this.projs.push({ x: u.x, y: u.y - 12, tgt: e, spd: 520, col: '#ffb13d', kind: 'rocket', delay: i * 0.13, hit: () => { this.inR(e.x, e.y, 60, ot, false).forEach(x => this.damage(u, x, 62 * u.dmgM)); this.ev.push({ k: 'explode', x: e.x, y: e.y, r: 55, col: '#ffb13d', shake: 2 }); } }); } return true; } } break;
+      case 'pyro': { const cl = this.cluster(u, 330, 120); if (cl && (cl.n >= 2 || u.ulWait > 5)) { say(); this.zones.push({ kind: 'meteor', x: cl.x, y: cl.y, r: 120, t: 0, dur: 1.1, team: ot, src: u, fired: false }); return true; } } break;
+      case 'frost': { const cl = this.cluster(u, 300, 150); if (cl && (cl.n >= 2 || u.ulWait > 5)) { say(); this.zones.push({ kind: 'blizzard', x: cl.x, y: cl.y, r: 150, t: 0, dur: 4, team: ot, src: u, tick: 0 }); return true; } } break;
+      case 'storm': { const h = en.filter(e => U.dist(u, e) < 600); if (h.length >= 2 || (h.length && u.ulWait > 4)) { say(); h.forEach(e => { this.damage(u, e, 150 * u.dmgM, { big: true }); e.st.stun = 0.8; this.ev.push({ k: 'strike', x: e.x, y: e.y, col: '#9ff4ff' }); }); this.ev.push({ k: 'shake', v: 7 }); return true; } } break;
+      case 'hexer': if (T && d < c.range + 80) { say(); this.zones.push({ kind: 'doom', tgt: T, x: T.x, y: T.y, r: 40, t: 0, dur: 2.5, team: ot, src: u }); return true; } break;
+      case 'cleric': { const al = this.allies(u); const miss = al.reduce((s, a) => s + a.maxHp - a.hp, 0); if (miss > 750 || al.some(a => this.hpPct(a) < 0.33)) { say(); al.forEach(a => { this.heal(u, a, 280); a.st.stun = 0; a.st.slow = 0; a.st.poison = 0; a.st.cursed = 0; this.ev.push({ k: 'healfx', x: a.x, y: a.y, big: true }); }); return true; } } break;
+      case 'bard': { const h = this.inR(u.x, u.y, 220, ot); if (h.length >= 2 || (h.length && this.allies(u).some(a => this.hpPct(a) < 0.4))) { say(); h.forEach(e => { e.st.stun = 1.6; e.st.sleep = 1.6; }); this.ev.push({ k: 'ring', x: u.x, y: u.y, r: 220, col: '#ff9ad5', shake: 3 }); return true; } } break;
+      case 'warden': { const a = this.allies(u).filter(x => U.dist(u, x) < 300 && this.hpPct(x) < 0.3)[0]; if (a && this.enemies(u).some(e => U.dist(a, e) < 300)) { say(); a.st.inv = 2.5; this.allies(u).filter(x => U.dist(u, x) < 250).forEach(x => { x.st.shield = (x.st.shield || 0) + 120; x.st.shieldT = 4; }); this.ev.push({ k: 'ring', x: a.x, y: a.y, r: 50, col: '#fff1a8', shake: 3 }); return true; } } break;
+    }
+    return false;
+  }
+  lineHit(u, x1, y1, x2, y2, w, fn) {
+    const dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy || 1;
+    for (const e of this.enemies(u, false)) {
+      const t = U.clamp(((e.x - x1) * dx + (e.y - y1) * dy) / L2, 0, 1);
+      if (Math.hypot(x1 + dx * t - e.x, y1 + dy * t - e.y) <= w + e.r) fn(e);
+    }
+  }
+  // ---------- main loop ----------
+  step(dt) {
+    if (this.done) return;
+    this.t += dt;
+    // crown
+    const cr = this.crown;
+    if (!cr.active && cr.idx < cr.spawns.length && this.t >= cr.spawns[cr.idx] && !this.ot) { cr.active = true; cr.prog = [0, 0]; cr.idx++; this.ev.push({ k: 'crownspawn' }); }
+    if (cr.active) {
+      const inA = this.inR(ARENA.crown.x, ARENA.crown.y, 60, 0, false).length, inB = this.inR(ARENA.crown.x, ARENA.crown.y, 60, 1, false).length;
+      [inA, inB].forEach((n, ti) => {
+        const other = ti ? inA : inB;
+        if (n && !other) cr.prog[ti] += dt * (0.7 + 0.3 * n) * this.unitsTac(ti).cap;
+        else if (!n) cr.prog[ti] = Math.max(0, cr.prog[ti] - dt * 0.5);
+      });
+      const w = cr.prog.findIndex(p => p >= 3.5);
+      if (w >= 0) { cr.active = false; this.score[w] += 2; this.crowns[w]++; this.crownBuff[w] = this.t + 15; this.ev.push({ k: 'crowntaken', team: w, shake: 6 }); this.feed.push({ t: this.t, crown: w }); if (this.feed.length > 6) this.feed.shift(); }
+    }
+    for (const u of this.units) this.updUnit(u, dt);
+    // projectiles
+    for (const p of this.projs) {
+      if (p.delay > 0) { p.delay -= dt; continue; }
+      const tx = p.tgt.x, ty = p.tgt.y - 8, d = Math.hypot(tx - p.x, ty - p.y), mv = p.spd * dt;
+      p.ang = Math.atan2(ty - p.y, tx - p.x);
+      if (d <= mv + 6) { p.dead = true; if (!p.tgt.dead || p.kind === 'fireball' || p.kind === 'rocket') p.hit(); }
+      else { p.x += (tx - p.x) / d * mv; p.y += (ty - p.y) / d * mv; }
+    }
+    this.projs = this.projs.filter(p => !p.dead);
+    // zones
+    for (const z of this.zones) {
+      z.t += dt;
+      if (z.kind === 'meteor' && !z.fired && z.t >= z.dur) { z.fired = true; this.inR(z.x, z.y, z.r, z.team, false).forEach(e => { this.damage(z.src, e, 300 * z.src.dmgM, { big: true }); e.st.slow = 1.5; e.st.slowF = 0.3; }); this.ev.push({ k: 'explode', x: z.x, y: z.y, r: z.r, col: '#ff5a1e', shake: 12, meteor: true }); }
+      if (z.kind === 'blizzard') { z.tick -= dt; this.inR(z.x, z.y, z.r, z.team, false).forEach(e => { e.st.slow = 0.4; e.st.slowF = 0.6; }); if (z.tick <= 0) { z.tick = 0.25; this.inR(z.x, z.y, z.r, z.team, false).forEach(e => this.damage(z.src, e, 60 * 0.25 * z.src.dmgM, { dot: true, col: '#bff3ff' })); } }
+      if (z.kind === 'doom') { if (!z.tgt.dead) { z.x = z.tgt.x; z.y = z.tgt.y; } if (z.t >= z.dur && !z.fired) { z.fired = true; if (!z.tgt.dead) { this.damage(z.src, z.tgt, 320 * z.src.dmgM, { big: true }); this.ev.push({ k: 'explode', x: z.x, y: z.y, r: 60, col: '#ff5fd2', shake: 6 }); } } }
+    }
+    this.zones = this.zones.filter(z => z.t < z.dur + (z.kind === 'meteor' ? 0.05 : 0));
+    // end
+    if (!this.ot && this.t >= this.len) {
+      if (this.score[0] !== this.score[1]) this.finish(this.score[0] > this.score[1] ? 0 : 1);
+      else { this.ot = true; this.ev.push({ k: 'overtime' }); }
+    } else if (this.ot) {
+      if (this.score[0] !== this.score[1]) this.finish(this.score[0] > this.score[1] ? 0 : 1);
+      else if (this.t >= this.len + this.otMax) {
+        const d0 = this.units.filter(u => u.team === 0).reduce((s, u) => s + u.stats.dmg, 0), d1 = this.units.filter(u => u.team === 1).reduce((s, u) => s + u.stats.dmg, 0);
+        this.finish(d0 >= d1 ? 0 : 1);
+      }
+    }
+  }
+  unitsTac(ti) { return TACTICS[this.teams[ti].tactic || 'balanced']; }
+  finish(w) { this.done = true; this.winner = w; this.ev.push({ k: 'end', w }); }
+  updUnit(u, dt) {
+    if (u.dead) {
+      u.resp -= dt;
+      if (u.resp <= 0) { const b = ARENA.bases[u.team]; u.dead = false; u.hp = u.maxHp; u.x = b.x + U.rnd(-15, 15); u.y = b.y + U.rnd(-40, 40); u.st = {}; this.ev.push({ k: 'spawn', x: u.x, y: u.y, col: this.teams[u.team].color }); }
+      return;
+    }
+    u.swing = Math.max(0, u.swing - dt); u.hurt = Math.max(0, u.hurt - dt); u.cast = Math.max(0, u.cast - dt);
+    const st = u.st;
+    for (const k of ['stun', 'slow', 'invis', 'inv', 'taunt', 'poison', 'rage', 'tempo', 'cursed', 'parry', 'shieldT', 'sleep']) if (st[k] > 0) st[k] -= dt;
+    if (!(st.shieldT > 0)) st.shield = 0;
+    if (st.poison > 0 && st.poisonBy) this.damage(st.poisonBy, u, st.poisonDps * dt, { dot: true });
+    if (u.dead) return;
+    const base = ARENA.bases[u.team];
+    const atBase = Math.hypot(u.x - base.x, u.y - base.y) < 85;
+    if (atBase && u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.3 * dt);
+    const cdr = dt / u.cdM;
+    u.sk -= cdr; u.ul -= cdr;
+    u.ulWait = u.ul < 0 ? -u.ul : 0;
+    u.atkT -= dt * (st.rage > 0 ? 1.6 : 1) * (st.tempo > 0 ? 1.3 : 1);
+    if (st.stun > 0) { u.moving = false; return; }
+    if (u.channel) { u.channel.t -= dt; u.moving = false; if (u.channel.t <= 0) { const f = u.channel.fn; u.channel = null; f(); } return; }
+    // retreat logic
+    const tac = u.tactic;
+    if (!u.retreat && u.hp < u.maxHp * tac.retreat && u.c.role !== 'Tank' && !this.ot) {
+      const nearLow = this.enemies(u).some(e => U.dist(u, e) < u.c.range + 30 && this.hpPct(e) < 0.2);
+      if (!nearLow) u.retreat = true;
+    }
+    if (u.retreat && (u.hp > u.maxHp * 0.85 || this.ot)) u.retreat = false;
+    // targeting
+    u.retgt -= dt;
+    if (st.taunt > 0 && st.tauntBy && !st.tauntBy.dead) u.target = st.tauntBy;
+    else if (u.retgt <= 0 || !u.target || u.target.dead || u.target.st.invis > 0) { u.retgt = 0.45; u.target = this.chooseTarget(u); }
+    const T = u.target;
+    // skills
+    if (u.ul <= 0 && !u.retreat && this.castSkill(u, true)) u.ul = u.c.ult.cd;
+    if (u.sk <= 0 && this.castSkill(u, false)) u.sk = u.c.skill.cd;
+    if (u.dead || st.stun > 0 || u.channel) return;
+    // movement goal
+    let gx = u.x, gy = u.y, wantMove = false;
+    const ranged = u.c.range > 100;
+    const crown = this.crown.active ? ARENA.crown : null;
+    const nearestE = this.enemies(u).reduce((m, e) => Math.min(m, U.dist(u, e)), 1e9);
+    if (u.retreat) { gx = base.x; gy = base.y; wantMove = true; }
+    else if (crown && nearestE > tac.crownR && !(T && U.dist(u, T) <= u.c.range + T.r)) { gx = crown.x + (u.id % 3 - 1) * 18; gy = crown.y + ((u.id >> 1) % 3 - 1) * 18; wantMove = Math.hypot(u.x - gx, u.y - gy) > 10; }
+    else if (T) {
+      const d = U.dist(u, T);
+      if (u.c.role === 'Support') {
+        const anchor = this.allies(u, false).sort((a, b) => this.hpPct(a) - this.hpPct(b))[0];
+        if (anchor && U.dist(u, anchor) > 150) { gx = anchor.x; gy = anchor.y; wantMove = true; }
+      }
+      if (!wantMove) {
+        if (ranged) {
+          const threat = this.enemies(u).find(e => e.c.range < 100 && U.dist(u, e) < u.c.range * 0.45);
+          if (threat && u.atkT > 0.12) { const td = U.dist(u, threat) || 1; gx = u.x + (u.x - threat.x) / td * 60; gy = u.y + (u.y - threat.y) / td * 60; wantMove = true; }
+          else if (d > u.c.range * 0.92) { gx = T.x; gy = T.y; wantMove = true; }
+        } else if (d > u.c.range + T.r * 0.6) { gx = T.x; gy = T.y; wantMove = true; }
+      }
+    } else { gx = ARENA.crown.x + (u.team ? 60 : -60); gy = ARENA.crown.y + (u.id % 3 - 1) * 50; wantMove = Math.hypot(u.x - gx, u.y - gy) > 20; }
+    u.moving = wantMove;
+    if (wantMove) {
+      const spd = u.c.spd * (st.slow > 0 ? 1 - (st.slowF || 0) : 1) * (st.rage > 0 ? 1.25 : 1) * (st.tempo > 0 ? 1.3 : 1) * (u.retreat ? 1.15 : 1);
+      const dx = gx - u.x, dy = gy - u.y, dd = Math.hypot(dx, dy) || 1, mv = Math.min(dd, spd * dt);
+      u.x += dx / dd * mv; u.y += dy / dd * mv; u.walk += dt * spd / 12;
+      if (Math.abs(dx) > 2) u.face = dx > 0 ? 1 : -1;
+    }
+    if (T && !wantMove) u.face = T.x >= u.x ? 1 : -1;
+    // separation & collisions
+    for (const o of this.units) {
+      if (o === u || o.dead) continue;
+      const dx = u.x - o.x, dy = u.y - o.y, dd = Math.hypot(dx, dy), m = u.r + o.r - 4;
+      if (dd < m && dd > 0.01) { const push = (m - dd) * 0.5; u.x += dx / dd * push; u.y += dy / dd * push; }
+    }
+    for (const p of ARENA.pillars) {
+      const dx = u.x - p.x, dy = u.y - p.y, dd = Math.hypot(dx, dy), m = p.r + u.r;
+      if (dd < m) { const k = dd || 1; u.x = p.x + dx / k * m; u.y = p.y + dy / k * m; if (u.moving) { u.x += -dy / k * 1.5; u.y += dx / k * 1.5; } }
+    }
+    u.x = U.clamp(u.x, 30, ARENA.W - 30); u.y = U.clamp(u.y, 34, ARENA.H - 30);
+    // attack
+    if (T && !T.dead && !(T.st.invis > 0) && U.dist(u, T) <= u.c.range + T.r + 4 && u.atkT <= 0) {
+      u.atkT = u.c.ai; this.basic(u, T);
+    }
+  }
+  chooseTarget(u) {
+    const role = u.c.role;
+    let best = null, bs = 1e9;
+    for (const e of this.enemies(u)) {
+      const d = U.dist(u, e), lo = 1 - this.hpPct(e);
+      let s = d;
+      if (role === 'Fighter') s = d - lo * 120;
+      else if (role === 'Assassin') s = d * 0.7 - lo * 220 - (e.c.range > 100 ? 160 : 0);
+      else if (role === 'Marksman' || role === 'Mage') s = d - lo * 90 - (d <= u.c.range ? 80 : 0);
+      else if (role === 'Tank') s = d - (e.c.range > 100 ? 40 : 0);
+      if (s < bs) { bs = s; best = e; }
+    }
+    return best;
+  }
+  result() {
+    const mvpScore = u => u.stats.k * 3 + u.stats.a * 1.5 - u.stats.d * 1 + u.stats.dmg / 350 + u.stats.heal / 300 + u.stats.taken / 900 + (u.team === this.winner ? 2 : 0);
+    const mvp = this.units.slice().sort((a, b) => mvpScore(b) - mvpScore(a))[0];
+    return { winner: this.winner, score: this.score.slice(), mvp, units: this.units, crowns: this.crowns.slice(), time: this.t };
+  }
+  runHeadless() { let n = 0; while (!this.done && n < 4000) { this.step(1 / 15); this.ev.length = 0; n++; } return this.result(); }
+}
+
+// ===== Rendering =====
+const SKIN = { golem: '#9a8b76', shade: '#1a1528', default: '#f0cfae', viper: '#e6c39c', frost: '#d8ecff', storm: '#e9d7c4', hexer: '#d9b8d6' };
+
+function shade(hex, f) { // f<0 darker, f>0 lighter
+  const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  if (f < 0) { r *= 1 + f; g *= 1 + f; b *= 1 + f; } else { r += (255 - r) * f; g += (255 - g) * f; b += (255 - b) * f; }
+  return `rgb(${r | 0},${g | 0},${b | 0})`;
+}
+
+function drawChamp(ctx, ch, o = {}) {
+  const L = ch.look, face = o.face || 1, s = o.scale || 1, sw = o.swing || 0, bob = o.bob || 0, team = o.team;
+  ctx.save();
+  ctx.scale(s, s);
+  // shadow
+  if (!o.noShadow) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(0, 0, 16, 6, 0, 0, 7); ctx.fill(); }
+  ctx.translate(0, -bob);
+  const legA = Math.sin(o.walk || 0) * (o.moving ? 4 : 0);
+  // legs
+  ctx.fillStyle = shade(L.body, -0.45);
+  roundRect(ctx, -8 + legA * 0.5, -10, 6, 10, 2); ctx.fill();
+  roundRect(ctx, 2 - legA * 0.5, -10, 6, 10, 2); ctx.fill();
+  // cape (team)
+  if (team) {
+    ctx.fillStyle = shade(team, -0.15);
+    ctx.beginPath(); ctx.moveTo(-10 * face, -30); ctx.quadraticCurveTo(-18 * face, -14, -14 * face - legA * face, -4); ctx.lineTo(-2 * face, -8); ctx.closePath(); ctx.fill();
+  }
+  // weapon behind for some
+  if (L.weapon === 'lance' || L.weapon === 'scythe' || L.weapon.startsWith('staff') || L.weapon === 'totem') drawWeapon(ctx, L, face, sw, true);
+  // torso
+  const g = ctx.createLinearGradient(-12, -34, 12, -8);
+  g.addColorStop(0, shade(L.body, 0.25)); g.addColorStop(1, shade(L.body, -0.3));
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.ellipse(0, -20, 12, 13, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 1.2; ctx.stroke();
+  // belt / accent
+  ctx.fillStyle = L.acc; ctx.fillRect(-11, -16, 22, 3);
+  if (team) { ctx.fillStyle = team; ctx.beginPath(); ctx.arc(0, -24, 3, 0, 7); ctx.fill(); }
+  // head
+  const hx = 1.5 * face, hy = -40;
+  const skin = SKIN[ch.id] || SKIN.default;
+  ctx.fillStyle = skin;
+  if (ch.id === 'golem') { ctx.beginPath(); ctx.moveTo(hx - 11, hy + 6); ctx.lineTo(hx - 9, hy - 8); ctx.lineTo(hx + 2, hy - 12); ctx.lineTo(hx + 11, hy - 5); ctx.lineTo(hx + 10, hy + 7); ctx.closePath(); ctx.fill(); ctx.strokeStyle = shade(skin, -0.4); ctx.stroke(); }
+  else { ctx.beginPath(); ctx.arc(hx, hy, 10, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.stroke(); }
+  // eyes
+  const glow = ch.id === 'shade' || ch.id === 'golem';
+  ctx.fillStyle = glow ? L.acc : '#1b1b25';
+  if (glow) { ctx.shadowColor = L.acc; ctx.shadowBlur = 6; }
+  ctx.beginPath(); ctx.arc(hx + 3 * face, hy, 1.8, 0, 7); ctx.arc(hx + 7.5 * face, hy, 1.6, 0, 7); ctx.fill();
+  ctx.shadowBlur = 0;
+  drawHat(ctx, L, hx, hy, face, ch);
+  // weapon front
+  if (!(L.weapon === 'lance' || L.weapon === 'scythe' || L.weapon.startsWith('staff') || L.weapon === 'totem')) drawWeapon(ctx, L, face, sw, false);
+  ctx.restore();
+}
+function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+
+function drawHat(ctx, L, x, y, f, ch) {
+  const A = L.acc;
+  ctx.save();
+  switch (L.hat) {
+    case 'helm': ctx.fillStyle = '#a9b8cc'; ctx.beginPath(); ctx.arc(x, y - 1, 11, Math.PI, 0); ctx.lineTo(x + 11, y + 3); ctx.lineTo(x - 11, y + 3); ctx.fill(); ctx.fillStyle = '#26303e'; ctx.fillRect(x + (f > 0 ? 1 : -10), y - 2, 9, 3); ctx.fillStyle = A; ctx.fillRect(x - 1, y - 12, 2, 8); break;
+    case 'rock': ctx.fillStyle = A; ctx.shadowColor = A; ctx.shadowBlur = 8; ctx.beginPath(); ctx.moveTo(x - 4, y - 10); ctx.lineTo(x, y - 18); ctx.lineTo(x + 4, y - 10); ctx.fill(); ctx.beginPath(); ctx.moveTo(x + 4, y - 9); ctx.lineTo(x + 9, y - 15); ctx.lineTo(x + 9, y - 7); ctx.fill(); break;
+    case 'horns': ctx.fillStyle = '#efe3c8'; ctx.strokeStyle = '#7a6a4f'; [-1, 1].forEach(s => { ctx.beginPath(); ctx.moveTo(x + s * 7, y - 6); ctx.quadraticCurveTo(x + s * 17, y - 10, x + s * 15, y - 20); ctx.quadraticCurveTo(x + s * 12, y - 11, x + s * 4, y - 9); ctx.fill(); ctx.stroke(); }); ctx.fillStyle = '#5a3a26'; ctx.beginPath(); ctx.arc(x, y - 4, 10, Math.PI * 1.05, -0.05); ctx.fill(); break;
+    case 'plume': ctx.fillStyle = '#c9d1d9'; ctx.beginPath(); ctx.arc(x, y - 2, 10.5, Math.PI, 0); ctx.fill(); ctx.fillStyle = A; ctx.beginPath(); ctx.moveTo(x, y - 12); ctx.quadraticCurveTo(x - 14 * f, y - 22, x - 16 * f, y - 6); ctx.quadraticCurveTo(x - 8 * f, y - 14, x, y - 10); ctx.fill(); break;
+    case 'tricorn': ctx.fillStyle = '#26202a'; ctx.beginPath(); ctx.moveTo(x - 15, y - 5); ctx.lineTo(x, y - 18); ctx.lineTo(x + 15, y - 5); ctx.quadraticCurveTo(x, y - 9, x - 15, y - 5); ctx.fill(); ctx.fillStyle = A; ctx.fillRect(x - 9, y - 8, 18, 2); break;
+    case 'hood': ctx.fillStyle = '#1a1430'; ctx.beginPath(); ctx.moveTo(x - 12, y + 6); ctx.quadraticCurveTo(x - 13, y - 14, x - 2 * f, y - 16); ctx.quadraticCurveTo(x + 13, y - 12, x + 12, y + 6); ctx.quadraticCurveTo(x + 6 * f, y - 4, x, y - 6); ctx.quadraticCurveTo(x - 6 * f, y - 4, x - 12, y + 6); ctx.fill(); ctx.fillStyle = A; ctx.shadowColor = A; ctx.shadowBlur = 8; ctx.beginPath(); ctx.arc(x + 3 * f, y, 1.8, 0, 7); ctx.arc(x + 7 * f, y, 1.6, 0, 7); ctx.fill(); break;
+    case 'mask': ctx.fillStyle = A; ctx.beginPath(); ctx.moveTo(x - 10, y + 2); ctx.lineTo(x + 10, y + 2); ctx.lineTo(x + 8 * f, y + 9); ctx.lineTo(x - 6 * f, y + 8); ctx.fill(); ctx.fillStyle = '#2b4a1d'; ctx.beginPath(); ctx.arc(x, y - 3, 10.3, Math.PI, 0); ctx.fill(); ctx.fillStyle = A; ctx.fillRect(x - 10 * f - (f > 0 ? 4 : 0), y - 5, 4, 10); break;
+    case 'feather': ctx.fillStyle = '#3a5a2a'; ctx.beginPath(); ctx.ellipse(x, y - 7, 12, 5, 0, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#c94f3a'; ctx.beginPath(); ctx.ellipse(x - 8 * f, y - 14, 3, 9, -0.6 * f, 0, 7); ctx.fill(); break;
+    case 'goggles': ctx.fillStyle = '#5a3d22'; ctx.beginPath(); ctx.arc(x, y - 2, 10.5, Math.PI, 0); ctx.fill(); ctx.fillStyle = A; ctx.strokeStyle = '#222'; [0, 7].forEach(o => { ctx.beginPath(); ctx.arc(x + (o - 1) * f, y - 7, 3.5, 0, 7); ctx.fill(); ctx.stroke(); }); break;
+    case 'wizard': ctx.fillStyle = '#5b1a12'; ctx.beginPath(); ctx.moveTo(x - 14, y - 4); ctx.lineTo(x + 14, y - 4); ctx.lineTo(x - 6 * f, y - 30); ctx.closePath(); ctx.fill(); ctx.fillStyle = A; ctx.fillRect(x - 11, y - 8, 22, 3); ctx.shadowColor = A; ctx.shadowBlur = 8; ctx.beginPath(); ctx.arc(x - 6 * f, y - 30, 2.5, 0, 7); ctx.fill(); break;
+    case 'crown_ice': ctx.fillStyle = A; ctx.shadowColor = A; ctx.shadowBlur = 10; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(x + i * 5 - 3, y - 7); ctx.lineTo(x + i * 5, y - 16 - (2 - Math.abs(i)) * 4); ctx.lineTo(x + i * 5 + 3, y - 7); ctx.fill(); } break;
+    case 'spikes': ctx.fillStyle = '#f4f7ff'; ctx.shadowColor = A; ctx.shadowBlur = 10; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(x + i * 5 - 4, y - 6); ctx.lineTo(x + i * 6 - 2 * f, y - 18 - (i % 2 ? 0 : 3)); ctx.lineTo(x + i * 5 + 4, y - 6); ctx.fill(); } break;
+    case 'witch': ctx.fillStyle = '#25122a'; ctx.beginPath(); ctx.ellipse(x, y - 6, 17, 4, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.moveTo(x - 9, y - 7); ctx.lineTo(x + 9, y - 7); ctx.quadraticCurveTo(x + 2, y - 20, x - 10 * f, y - 26); ctx.closePath(); ctx.fill(); ctx.fillStyle = A; ctx.fillRect(x - 8, y - 10, 16, 2.5); break;
+    case 'halo': ctx.strokeStyle = A; ctx.lineWidth = 2.5; ctx.shadowColor = A; ctx.shadowBlur = 10; ctx.beginPath(); ctx.ellipse(x, y - 16, 9, 3, 0, 0, 7); ctx.stroke(); ctx.fillStyle = '#d9c9a0'; ctx.beginPath(); ctx.arc(x, y - 3, 10.4, Math.PI, 0); ctx.fill(); break;
+    case 'beret': ctx.fillStyle = '#6a2142'; ctx.beginPath(); ctx.ellipse(x - 2 * f, y - 8, 12, 5, -0.2 * f, 0, 7); ctx.fill(); ctx.fillStyle = A; ctx.beginPath(); ctx.ellipse(x - 12 * f, y - 12, 2, 7, 0.8 * f, 0, 7); ctx.fill(); break;
+    case 'antlers': ctx.strokeStyle = '#d8c8a2'; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; [-1, 1].forEach(s => { ctx.beginPath(); ctx.moveTo(x + s * 5, y - 8); ctx.lineTo(x + s * 11, y - 20); ctx.moveTo(x + s * 8, y - 14); ctx.lineTo(x + s * 15, y - 15); ctx.moveTo(x + s * 10, y - 18); ctx.lineTo(x + s * 7, y - 24); ctx.stroke(); }); ctx.fillStyle = '#3f4a33'; ctx.beginPath(); ctx.arc(x, y - 3, 10.4, Math.PI, 0); ctx.fill(); break;
+  }
+  ctx.restore();
+}
+
+function drawWeapon(ctx, L, f, sw, back) {
+  const A = L.acc, k = sw > 0 ? Math.sin((1 - sw / 0.22) * Math.PI) : 0;
+  ctx.save();
+  ctx.translate(11 * f, -20);
+  ctx.rotate(f * (-0.5 + k * 1.6));
+  ctx.lineCap = 'round';
+  const glowOrb = (col, r = 4.5) => { ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 14; ctx.beginPath(); ctx.arc(0, -30, r, 0, 7); ctx.fill(); ctx.shadowBlur = 0; };
+  switch (L.weapon) {
+    case 'shield': ctx.rotate(-f * (-0.5 + k * 1.6)); ctx.translate(2 * f + k * 6 * f, 2); ctx.fillStyle = '#c8d4e6'; ctx.strokeStyle = '#4c5d78'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(10 * f, -9); ctx.lineTo(9 * f, 6); ctx.lineTo(0, 13); ctx.lineTo(-9 * f, 6); ctx.lineTo(-10 * f, -9); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#4c5d78'; ctx.fillRect(-1.5, -8, 3, 16); break;
+    case 'fist': ctx.rotate(-f * (-0.5 + k * 1.6)); ctx.fillStyle = '#857561'; ctx.strokeStyle = '#4a4034'; ctx.beginPath(); ctx.arc(3 * f + k * 10 * f, 4, 8, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = A; ctx.fillRect(0 + k * 10 * f, 2, 6 * f, 2); break;
+    case 'axe': ctx.strokeStyle = '#6b4a2b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 6); ctx.lineTo(0, -24); ctx.stroke(); ctx.fillStyle = '#d6dbe0'; ctx.strokeStyle = '#555'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, -22); ctx.quadraticCurveTo(14 * f, -28, 12 * f, -12); ctx.quadraticCurveTo(6 * f, -16, 0, -14); ctx.fill(); ctx.stroke(); break;
+    case 'lance': ctx.strokeStyle = '#7a5a2a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 12); ctx.lineTo(0, -44); ctx.stroke(); ctx.fillStyle = A; ctx.beginPath(); ctx.moveTo(-4, -42); ctx.lineTo(0, -56); ctx.lineTo(4, -42); ctx.fill(); break;
+    case 'rapier': ctx.strokeStyle = '#eef3f8'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -32); ctx.stroke(); ctx.strokeStyle = A; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, -2, 4, Math.PI, 0); ctx.stroke(); break;
+    case 'scythe': ctx.strokeStyle = '#2d2440'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 12); ctx.lineTo(0, -36); ctx.stroke(); ctx.strokeStyle = A; ctx.fillStyle = A; ctx.shadowColor = A; ctx.shadowBlur = 10; ctx.beginPath(); ctx.moveTo(0, -36); ctx.quadraticCurveTo(-22 * f, -40, -26 * f, -22); ctx.quadraticCurveTo(-16 * f, -32, 0, -31); ctx.fill(); break;
+    case 'daggers': ctx.fillStyle = A; ctx.shadowColor = A; ctx.shadowBlur = 6; ctx.beginPath(); ctx.moveTo(-2, 0); ctx.lineTo(0, -16); ctx.lineTo(2, 0); ctx.fill(); ctx.translate(-16 * f, 4); ctx.beginPath(); ctx.moveTo(-2, 0); ctx.lineTo(0, -13); ctx.lineTo(2, 0); ctx.fill(); break;
+    case 'bow': ctx.rotate(-f * (-0.5 + k * 1.6)); ctx.strokeStyle = '#8b5a2b'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(-2 * f, -2, 15, -1.2, 1.2, f < 0); ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 0.8; ctx.beginPath(); const ex = -2 * f + Math.cos(1.2) * 15 * f; ctx.moveTo(ex, -2 - Math.sin(1.2) * 15); ctx.lineTo(ex - k * 6 * f, -2); ctx.lineTo(ex, -2 + Math.sin(1.2) * 15); ctx.stroke(); break;
+    case 'gun': ctx.rotate(-f * (-0.5 + k * 1.6)); ctx.fillStyle = '#3d3d44'; roundRect(ctx, f > 0 ? -2 : -20, -3, 22, 6, 2); ctx.fill(); ctx.fillStyle = A; ctx.fillRect(f > 0 ? 8 : -12, -5, 4, 2); ctx.fillStyle = '#6b4a2b'; ctx.fillRect(f > 0 ? -2 : -2, 1, 4 * f, 7); if (k > 0.5) { ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.arc(22 * f, 0, 4, 0, 7); ctx.fill(); } break;
+    case 'staff_fire': case 'staff_ice': case 'staff_storm': case 'staff_hex': ctx.strokeStyle = '#5b3f2a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 14); ctx.lineTo(0, -26); ctx.stroke(); glowOrb(A, 5); break;
+    case 'mace': ctx.strokeStyle = '#8a7a52'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 4); ctx.lineTo(0, -16); ctx.stroke(); ctx.fillStyle = A; ctx.shadowColor = A; ctx.shadowBlur = 10; ctx.beginPath(); ctx.arc(0, -19, 5, 0, 7); ctx.fill(); break;
+    case 'lute': ctx.rotate(-f * (-0.5 + k * 1.6)); ctx.fillStyle = '#b5773a'; ctx.beginPath(); ctx.ellipse(2 * f, 2, 7, 9, 0.4 * f, 0, 7); ctx.fill(); ctx.strokeStyle = '#6b3f1d'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(2 * f, 0); ctx.lineTo(12 * f, -14); ctx.stroke(); ctx.fillStyle = '#3a210f'; ctx.beginPath(); ctx.arc(2 * f, 2, 2, 0, 7); ctx.fill(); break;
+    case 'totem': ctx.strokeStyle = '#4b3b2a'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(0, 14); ctx.lineTo(0, -24); ctx.stroke(); ctx.fillStyle = '#6a5a40'; ctx.fillRect(-5, -32, 10, 9); glowOrb(A, 3.5); break;
+  }
+  ctx.restore();
+}
+
+// cached champion portraits
+const PORTRAITS = {};
+function champPortrait(id, size = 64) {
+  const key = id + size;
+  if (PORTRAITS[key]) return PORTRAITS[key];
+  const c = document.createElement('canvas'); c.width = c.height = size * 2;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(size, size * 0.9, 4, size, size, size * 1.1); g.addColorStop(0, shade(CH[id].look.acc, -0.55)); g.addColorStop(1, 'rgba(10,13,28,0)'); x.fillStyle = g; x.fillRect(0, 0, size * 2, size * 2);
+  x.translate(size, size * 1.84); drawChamp(x, CH[id], { scale: size / 28, face: 1, noShadow: true });
+  return PORTRAITS[key] = c.toDataURL();
+}
+
+// ===== Arena renderer =====
+class ArenaView {
+  constructor(canvas) {
+    this.cv = canvas; this.ctx = canvas.getContext('2d');
+    this.parts = []; this.nums = []; this.shake = 0; this.flash = 0; this.time = 0; this.banner = null;
+    this.bg = null; this.resize();
+  }
+  resize() {
+    const r = this.cv.getBoundingClientRect(); const dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.cv.width = Math.max(10, r.width * dpr); this.cv.height = Math.max(10, r.height * dpr);
+    this.sc = this.cv.width / ARENA.W; this.bg = null;
+  }
+  buildBg(teams) {
+    const c = document.createElement('canvas'); c.width = this.cv.width; c.height = this.cv.height;
+    const x = c.getContext('2d'); x.scale(this.sc, this.sc);
+    const W = ARENA.W, H = ARENA.H;
+    // abyss
+    const ab = x.createRadialGradient(W / 2, H / 2, 100, W / 2, H / 2, 700); ab.addColorStop(0, '#1b2140'); ab.addColorStop(1, '#070912');
+    x.fillStyle = ab; x.fillRect(0, 0, W, H);
+    // floor
+    x.save(); roundRect(x, 14, 16, W - 28, H - 30, 60); x.clip();
+    const fl = x.createLinearGradient(0, 0, 0, H); fl.addColorStop(0, '#3a4058'); fl.addColorStop(1, '#262a3d');
+    x.fillStyle = fl; x.fillRect(0, 0, W, H);
+    // tiles
+    const ts = 46;
+    for (let ty = 0; ty < H / ts + 1; ty++) for (let tx = 0; tx < W / ts + 1; tx++) {
+      const ox = tx * ts + (ty % 2 ? ts / 2 : 0), oy = ty * ts * 0.8;
+      const n = (Math.sin(tx * 12.9898 + ty * 78.233) * 43758.5453) % 1;
+      x.fillStyle = `rgba(255,255,255,${0.02 + Math.abs(n) * 0.045})`;
+      roundRect(x, ox + 2, oy + 2, ts - 4, ts * 0.8 - 4, 5); x.fill();
+      x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 1.5; x.stroke();
+    }
+    // team zones
+    [0, 1].forEach(ti => {
+      const b = ARENA.bases[ti], col = teams[ti].color;
+      const gz = x.createRadialGradient(b.x, b.y, 10, b.x, b.y, 200); gz.addColorStop(0, col + '55'); gz.addColorStop(1, col + '00');
+      x.fillStyle = gz; x.fillRect(0, 0, W, H);
+      x.strokeStyle = col + 'aa'; x.lineWidth = 3; x.setLineDash([10, 8]); x.beginPath(); x.arc(b.x, b.y, 85, 0, 7); x.stroke(); x.setLineDash([]);
+      x.fillStyle = col + '30'; x.beginPath(); x.arc(b.x, b.y, 85, 0, 7); x.fill();
+      // base sigil
+      x.save(); x.translate(b.x, b.y); x.strokeStyle = col + 'cc'; x.lineWidth = 2;
+      for (let i = 0; i < 6; i++) { x.rotate(Math.PI / 3); x.beginPath(); x.moveTo(30, 0); x.lineTo(55, 0); x.stroke(); }
+      x.beginPath(); x.arc(0, 0, 28, 0, 7); x.stroke(); x.restore();
+    });
+    // mid lines
+    x.strokeStyle = 'rgba(160,190,255,.12)'; x.lineWidth = 2; x.beginPath(); x.moveTo(W / 2, 20); x.lineTo(W / 2, H - 20); x.stroke();
+    // crown dais
+    const cx = ARENA.crown.x, cy = ARENA.crown.y;
+    x.fillStyle = '#1d2133'; x.beginPath(); x.arc(cx, cy, 70, 0, 7); x.fill();
+    x.strokeStyle = '#b9975b'; x.lineWidth = 3; x.beginPath(); x.arc(cx, cy, 70, 0, 7); x.stroke();
+    x.strokeStyle = 'rgba(255,215,130,.35)'; x.lineWidth = 1.5; x.beginPath(); x.arc(cx, cy, 58, 0, 7); x.stroke();
+    x.save(); x.translate(cx, cy); x.fillStyle = 'rgba(255,215,130,.35)'; x.font = '12px serif'; x.textAlign = 'center';
+    const runes = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃ'; for (let i = 0; i < 12; i++) { x.rotate(Math.PI / 6); x.fillText(runes[i], 0, -61); } x.restore();
+    // vignette
+    const vg = x.createRadialGradient(W / 2, H / 2, 250, W / 2, H / 2, 620); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.55)');
+    x.fillStyle = vg; x.fillRect(0, 0, W, H);
+    x.restore();
+    // rim
+    x.strokeStyle = '#596183'; x.lineWidth = 6; roundRect(x, 14, 16, W - 28, H - 30, 60); x.stroke();
+    x.strokeStyle = 'rgba(255,255,255,.08)'; x.lineWidth = 2; roundRect(x, 20, 22, W - 40, H - 42, 56); x.stroke();
+    this.bg = c;
+  }
+  consume(b) {
+    for (const e of b.ev) this.onEv(e, b);
+    b.ev.length = 0;
+  }
+  onEv(e, b) {
+    const P = this.parts;
+    const burst = (x, y, col, n = 14, sp = 160, life = 0.6, size = 3) => { for (let i = 0; i < n; i++) { const a = Math.random() * 7, v = sp * (0.3 + Math.random()); P.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life, max: life, size: size * (0.6 + Math.random()), col, g: 120 }); } };
+    switch (e.k) {
+      case 'num': this.nums.push({ x: e.x + U.rnd(-8, 8), y: e.y, v: Math.round(e.v), col: e.col, big: e.big, heal: e.heal, life: 0.9 }); break;
+      case 'txt': this.nums.push({ x: e.x, y: e.y, s: e.s, col: e.col, life: 1.1 }); break;
+      case 'slash': P.push({ type: 'slash', x: e.x, y: e.y - 14, col: e.col, life: 0.18, max: 0.18, dir: e.dir || 1 }); burst(e.x, e.y - 14, e.col, 4, 90, 0.3, 2); SFX.hit(); break;
+      case 'dash': P.push({ type: 'streak', x1: e.x1, y1: e.y1 - 16, x2: e.x2, y2: e.y2 - 16, col: e.col, life: 0.3, max: 0.3 }); break;
+      case 'ring': P.push({ type: 'ring', x: e.x, y: e.y, r: e.r, col: e.col, life: 0.5, max: 0.5 }); if (e.shake) this.shake = Math.max(this.shake, e.shake); break;
+      case 'spin': P.push({ type: 'spin', x: e.x, y: e.y, r: e.r, col: e.col, life: 0.35, max: 0.35 }); break;
+      case 'burst': burst(e.x, e.y - 14, e.col, e.n, 140, 0.6); break;
+      case 'explode': P.push({ type: 'ring', x: e.x, y: e.y, r: e.r, col: e.col, life: 0.45, max: 0.45, fill: true }); burst(e.x, e.y - 8, e.col, e.meteor ? 50 : 18, e.meteor ? 320 : 200, 0.8, 4); burst(e.x, e.y - 8, '#fff2c0', 8, 120, 0.4, 3); if (e.shake) this.shake = Math.max(this.shake, e.shake); if (e.meteor) this.flash = 0.25; SFX.boom(); break;
+      case 'bolt': P.push({ type: 'bolt', x1: e.x1, y1: e.y1, x2: e.x2, y2: e.y2, col: e.col, life: 0.25, max: 0.25, seed: Math.random() * 100 }); SFX.zap(); break;
+      case 'strike': P.push({ type: 'bolt', x1: e.x + U.rnd(-30, 30), y1: e.y - 300, x2: e.x, y2: e.y - 10, col: e.col, life: 0.35, max: 0.35, seed: Math.random() * 100, w: 4 }); burst(e.x, e.y, e.col, 12, 160, 0.5); this.flash = 0.15; SFX.zap(); break;
+      case 'healfx': for (let i = 0; i < (e.big ? 14 : 8); i++) P.push({ type: 'plus', x: e.x + U.rnd(-16, 16), y: e.y - U.rnd(0, 30), vx: 0, vy: -50 - Math.random() * 40, life: 0.9, max: 0.9, col: '#6dffb0' }); SFX.heal(); break;
+      case 'death': burst(e.x, e.y - 14, e.col, 28, 260, 0.9, 4); burst(e.x, e.y - 14, '#ffffff', 10, 150, 0.5, 2); P.push({ type: 'ring', x: e.x, y: e.y, r: 60, col: e.col, life: 0.5, max: 0.5 }); P.push({ type: 'ghost', x: e.x, y: e.y, champ: e.champ, life: 1, max: 1 }); this.shake = Math.max(this.shake, 5); SFX.kill(); break;
+      case 'spawn': P.push({ type: 'ring', x: e.x, y: e.y, r: 40, col: e.col, life: 0.6, max: 0.6, fill: true }); break;
+      case 'ult': this.banner = { s: e.name, who: e.u.name, col: e.col, team: e.u.team, life: 1.6, champ: e.u.c.id }; P.push({ type: 'ring', x: e.x, y: e.y, r: 50, col: e.col, life: 0.5, max: 0.5 }); SFX.ult(); break;
+      case 'skill': P.push({ type: 'cast', x: e.x, y: e.y, col: e.col, life: 0.35, max: 0.35 }); this.nums.push({ x: e.x, y: e.y - 58, s: e.name, col: e.col, life: 0.9, small: true }); break;
+      case 'smoke': for (let i = 0; i < 26; i++) { const a = Math.random() * 7, v = 30 + Math.random() * 60; P.push({ type: 'smoke', x: e.x, y: e.y - 10, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.5, life: 1.2, max: 1.2, size: 10 + Math.random() * 12, col: '#53604a' }); } break;
+      case 'reap': P.push({ type: 'reap', x: e.x, y: e.y - 16, life: 0.5, max: 0.5 }); this.shake = Math.max(this.shake, 6); break;
+      case 'flurry': for (let i = 0; i < 5; i++) P.push({ type: 'slash', x: e.x + U.rnd(-12, 12), y: e.y - 14 + U.rnd(-12, 12), col: e.col, life: 0.2 + i * 0.05, max: 0.2 + i * 0.05, dir: i % 2 ? 1 : -1, rot: Math.random() * 3 }); this.shake = Math.max(this.shake, 4); break;
+      case 'shieldhit': P.push({ type: 'ring', x: e.x, y: e.y - 18, r: 24, col: '#cfe8ff', life: 0.2, max: 0.2 }); break;
+      case 'shake': this.shake = Math.max(this.shake, e.v); break;
+      case 'crownspawn': this.banner = { s: 'THE CROWN HAS APPEARED', col: '#ffd76a', life: 1.8, center: true }; SFX.horn(); break;
+      case 'crowntaken': this.banner = { s: b.teams[e.team].name + ' SEIZE THE CROWN  +2', col: b.teams[e.team].color, life: 2, center: true }; burst(ARENA.crown.x, ARENA.crown.y - 20, '#ffd76a', 50, 300, 1, 4); this.shake = 6; SFX.horn(); break;
+      case 'overtime': this.banner = { s: 'OVERTIME — NEXT POINT WINS', col: '#ff5a6e', life: 2.2, center: true }; SFX.horn(); break;
+      case 'end': SFX.horn(); break;
+    }
+  }
+  update(dt) {
+    this.time += dt;
+    for (const p of this.parts) { p.life -= dt; if (p.vx !== undefined) { p.x += p.vx * dt; p.y += p.vy * dt; if (p.g) p.vy += p.g * dt; } }
+    this.parts = this.parts.filter(p => p.life > 0);
+    for (const n of this.nums) { n.life -= dt; n.y -= 38 * dt; }
+    this.nums = this.nums.filter(n => n.life > 0);
+    this.shake = Math.max(0, this.shake - dt * 25); this.flash = Math.max(0, this.flash - dt);
+    if (this.banner) { this.banner.life -= dt; if (this.banner.life <= 0) this.banner = null; }
+  }
+  draw(b) {
+    const ctx = this.ctx, sc = this.sc;
+    if (!this.bg) this.buildBg(b.teams);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const sx = (Math.random() - 0.5) * this.shake * sc, sy = (Math.random() - 0.5) * this.shake * sc;
+    ctx.drawImage(this.bg, sx, sy);
+    ctx.setTransform(sc, 0, 0, sc, sx, sy);
+    const T = this.time;
+    // crown
+    const cr = b.crown;
+    if (cr.active) {
+      const cx = ARENA.crown.x, cy = ARENA.crown.y;
+      const gl = ctx.createRadialGradient(cx, cy, 5, cx, cy, 80); gl.addColorStop(0, 'rgba(255,215,106,.55)'); gl.addColorStop(1, 'rgba(255,215,106,0)');
+      ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(cx, cy, 80, 0, 7); ctx.fill();
+      [0, 1].forEach(ti => { if (cr.prog[ti] > 0) { ctx.strokeStyle = b.teams[ti].color; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(cx, cy, 64 + ti * 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, cr.prog[ti] / 3.5), ti === 1); ctx.stroke(); } });
+      drawCrownIcon(ctx, cx, cy - 26 - Math.sin(T * 3) * 4, 1.3);
+    }
+    // braziers
+    [[60, 60], [940, 60], [60, 500], [940, 500]].forEach(([x, y], i) => {
+      ctx.fillStyle = '#2b2f42'; ctx.beginPath(); ctx.arc(x, y, 14, 0, 7); ctx.fill(); ctx.strokeStyle = '#6e7698'; ctx.lineWidth = 2; ctx.stroke();
+      for (let k = 0; k < 3; k++) { const f = Math.sin(T * 9 + i * 2 + k * 2.1); ctx.fillStyle = k === 2 ? '#fff1b0' : k ? '#ffb340' : '#ff6a1e'; ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.ellipse(x, y - 8 - k * 3, 8 - k * 2.4, 14 - k * 3 + f * 2, 0, 0, 7); ctx.fill(); }
+      ctx.globalAlpha = 1;
+    });
+    // zones
+    for (const z of b.zones) {
+      if (z.kind === 'meteor') {
+        const k = z.t / z.dur;
+        ctx.strokeStyle = 'rgba(255,90,30,.9)'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = `rgba(255,90,30,${0.1 + k * 0.25})`; ctx.beginPath(); ctx.arc(z.x, z.y, z.r * k, 0, 7); ctx.fill();
+        const my = z.y - 400 * (1 - k), mx = z.x - 200 * (1 - k);
+        ctx.fillStyle = '#ff7a1e'; ctx.shadowColor = '#ff5a1e'; ctx.shadowBlur = 30; ctx.beginPath(); ctx.arc(mx, my, 22, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+        ctx.strokeStyle = 'rgba(255,170,60,.6)'; ctx.lineWidth = 14; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx - 60, my - 120); ctx.stroke();
+      } else if (z.kind === 'blizzard') {
+        const g = ctx.createRadialGradient(z.x, z.y, 10, z.x, z.y, z.r); g.addColorStop(0, 'rgba(190,240,255,.35)'); g.addColorStop(1, 'rgba(190,240,255,.08)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, 7); ctx.fill();
+        ctx.fillStyle = '#ffffff'; for (let i = 0; i < 30; i++) { const a = i * 2.4 + T * 2, rr = (i * 37 % z.r); ctx.globalAlpha = 0.7; ctx.fillRect(z.x + Math.cos(a) * rr, z.y + Math.sin(a) * rr * 0.8 - ((T * 60 + i * 13) % 30), 2.5, 2.5); }
+        ctx.globalAlpha = 1;
+      } else if (z.kind === 'doom') {
+        const k = z.t / z.dur;
+        ctx.strokeStyle = '#ff5fd2'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(z.x, z.y - 16, 30 - k * 14, 0, 7); ctx.stroke();
+        ctx.fillStyle = '#ff5fd2'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('☠', z.x, z.y - 62);
+      }
+    }
+    // shadows of crown buff etc then sortable objects
+    const objs = [];
+    for (const p of ARENA.pillars) objs.push({ y: p.y + 10, draw: () => drawPillar(ctx, p, T) });
+    for (const u of b.units) if (!u.dead) objs.push({ y: u.y, draw: () => this.drawUnit(u, b) });
+    objs.sort((a, c) => a.y - c.y).forEach(o => o.draw());
+    // projectiles
+    for (const p of b.projs) {
+      if (p.delay > 0) continue;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.ang || 0);
+      ctx.shadowColor = p.col; ctx.shadowBlur = p.big ? 18 : 8;
+      if (p.kind === 'arrow' || p.kind === 'snipe') { ctx.strokeStyle = p.col; ctx.lineWidth = p.kind === 'snipe' ? 4 : 2; ctx.beginPath(); ctx.moveTo(-(p.kind === 'snipe' ? 60 : 14), 0); ctx.lineTo(4, 0); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(0, -3); ctx.lineTo(0, 3); ctx.fill(); }
+      else if (p.kind === 'bullet') { ctx.fillStyle = '#fff3b0'; ctx.fillRect(-8, -1.5, 12, 3); }
+      else if (p.kind === 'rocket') { ctx.fillStyle = '#ddd'; ctx.fillRect(-8, -3, 14, 6); ctx.fillStyle = '#ff7a1e'; ctx.beginPath(); ctx.arc(-10, 0, 4 + Math.random() * 2, 0, 7); ctx.fill(); }
+      else if (p.kind === 'fireball') { const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 14); g.addColorStop(0, '#fff6c0'); g.addColorStop(0.4, '#ff9a2e'); g.addColorStop(1, 'rgba(255,60,20,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 14, 0, 7); ctx.fill(); this.parts.push({ x: p.x, y: p.y, vx: U.rnd(-20, 20), vy: U.rnd(-30, 0), life: 0.3, max: 0.3, size: 4, col: '#ff8a1e' }); }
+      else if (p.kind === 'lance') { ctx.fillStyle = '#e9fbff'; ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-14, -4); ctx.lineTo(-14, 4); ctx.fill(); }
+      else { ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, 7); ctx.fill(); ctx.globalAlpha = 0.4; ctx.beginPath(); ctx.arc(-7, 0, 3, 0, 7); ctx.fill(); }
+      ctx.restore();
+    }
+    // particles
+    for (const p of this.parts) this.drawPart(p);
+    // numbers
+    ctx.textAlign = 'center';
+    for (const n of this.nums) {
+      const a = Math.min(1, n.life * 2.5);
+      ctx.globalAlpha = a;
+      if (n.s) { ctx.font = `800 ${n.small ? 11 : 14}px "Saira Condensed", sans-serif`; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(n.s, n.x, n.y); ctx.fillStyle = n.col; ctx.fillText(n.s, n.x, n.y); }
+      else { const sz = n.big ? 20 : n.v > 120 ? 16 : 13; ctx.font = `800 ${sz}px "Saira Condensed", sans-serif`; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.75)'; const s = (n.heal ? '+' : '') + n.v; ctx.strokeText(s, n.x, n.y); ctx.fillStyle = n.col; ctx.fillText(s, n.x, n.y); }
+    }
+    ctx.globalAlpha = 1;
+    if (this.flash > 0) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = `rgba(255,240,220,${this.flash})`; ctx.fillRect(0, 0, this.cv.width, this.cv.height); }
+  }
+  drawUnit(u, b) {
+    const ctx = this.ctx, st = u.st, tcol = b.teams[u.team].color;
+    ctx.save(); ctx.translate(u.x, u.y);
+    // team ring
+    ctx.strokeStyle = tcol; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.ellipse(0, 0, 19, 7.5, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+    if (b.crownBuff[u.team] > b.t) { ctx.strokeStyle = 'rgba(255,215,106,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 0, 23, 9, 0, 0, 7); ctx.stroke(); }
+    if (st.rage > 0) { const g = ctx.createRadialGradient(0, -20, 4, 0, -20, 34); g.addColorStop(0, 'rgba(255,40,30,.5)'); g.addColorStop(1, 'rgba(255,40,30,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, -20, 34, 0, 7); ctx.fill(); }
+    if (st.tempo > 0) { ctx.strokeStyle = 'rgba(255,224,138,.7)'; ctx.lineWidth = 1.5; for (let i = 0; i < 3; i++) { const a = this.time * 5 + i * 2.1; ctx.beginPath(); ctx.arc(Math.cos(a) * 16, -20 + Math.sin(a) * 6, 2, 0, 7); ctx.stroke(); } }
+    ctx.save(); ctx.scale(1.3, 1.3);
+    let alpha = 1; if (st.invis > 0) alpha = 0.35;
+    ctx.globalAlpha = alpha;
+    const bob = u.moving ? Math.abs(Math.sin(u.walk)) * 2.5 : Math.sin(this.time * 3 + u.id) * 0.8;
+    if (u.channel) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, -20, 26 * (u.channel.t / 0.9) + 4, 0, 7); ctx.stroke(); }
+    drawChamp(ctx, u.c, { face: u.face, swing: u.swing, bob, walk: u.walk, moving: u.moving, team: tcol, scale: 1 });
+    if (u.hurt > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = u.hurt * 3; ctx.fillStyle = '#ff5050'; ctx.beginPath(); ctx.ellipse(0, -26, 14, 22, 0, 0, 7); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
+    ctx.globalAlpha = 1;
+    if (st.slow > 0) { ctx.fillStyle = 'rgba(160,220,255,.25)'; ctx.beginPath(); ctx.ellipse(0, -24, 16, 24, 0, 0, 7); ctx.fill(); }
+    if (st.poison > 0) { ctx.fillStyle = '#b6ff5c'; for (let i = 0; i < 2; i++) { const yy = -((this.time * 30 + i * 20 + u.id * 7) % 40); ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.arc(Math.sin(yy + i) * 8, yy - 10, 2.5, 0, 7); ctx.fill(); } ctx.globalAlpha = 1; }
+    if (st.cursed > 0) { ctx.fillStyle = '#ff5fd2'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('✦', 14, -50); }
+    if (st.shield > 0) { ctx.strokeStyle = 'rgba(200,230,255,.85)'; ctx.fillStyle = 'rgba(160,210,255,.15)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(0, -24, 22, 30, 0, 0, 7); ctx.fill(); ctx.stroke(); }
+    if (st.inv > 0) { ctx.strokeStyle = 'rgba(255,233,140,.95)'; ctx.fillStyle = 'rgba(255,233,140,.22)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(0, -24, 24, 32, 0, 0, 7); ctx.fill(); ctx.stroke(); }
+    if (st.parry > 0) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, -24, 22, this.time * 8, this.time * 8 + 2); ctx.stroke(); }
+    if (st.stun > 0) {
+      if (st.sleep > 0) { ctx.fillStyle = '#ff9ad5'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('z', 10, -58 - (this.time * 20 % 10)); ctx.fillText('Z', 16, -66 - (this.time * 20 % 10)); }
+      else { ctx.fillStyle = '#ffe66b'; for (let i = 0; i < 3; i++) { const a = this.time * 6 + i * 2.1; ctx.beginPath(); ctx.arc(Math.cos(a) * 12, -58 + Math.sin(a) * 4, 2.5, 0, 7); ctx.fill(); } }
+    }
+    ctx.restore();
+    // hp bar
+    const w = 44, y = -86;
+    ctx.fillStyle = 'rgba(8,10,20,.8)'; roundRect(ctx, -w / 2 - 1, y - 1, w + 2, 7, 2); ctx.fill();
+    ctx.fillStyle = tcol; ctx.fillRect(-w / 2, y, w * Math.max(0, u.hp / u.maxHp), 5);
+    if (st.shield > 0) { ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(-w / 2 + w * (u.hp / u.maxHp), y, Math.min(w * (1 - u.hp / u.maxHp), w * st.shield / u.maxHp) || 0, 5); }
+    ctx.fillStyle = 'rgba(0,0,0,.4)'; for (let i = 1; i < 4; i++) ctx.fillRect(-w / 2 + w * i / 4, y, 1, 5);
+    ctx.font = '700 10px "Saira Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(u.name, 1, y - 3); ctx.fillStyle = '#fff'; ctx.fillText(u.name, 0, y - 4);
+    ctx.restore();
+  }
+  drawPart(p) {
+    const ctx = this.ctx, k = p.life / p.max;
+    ctx.save();
+    switch (p.type) {
+      case 'slash': ctx.translate(p.x, p.y); ctx.rotate((p.rot || 0) + (p.dir > 0 ? -0.6 : 0.6)); ctx.strokeStyle = p.col; ctx.globalAlpha = k; ctx.lineWidth = 4 * k + 1; ctx.shadowColor = p.col; ctx.shadowBlur = 10; ctx.beginPath(); ctx.arc(0, 0, 18, -1.2 + (1 - k), 1.2 - (1 - k) * 0.5); ctx.stroke(); break;
+      case 'streak': { const g = ctx.createLinearGradient(p.x1, p.y1, p.x2, p.y2); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, p.col); ctx.strokeStyle = g; ctx.globalAlpha = k; ctx.lineWidth = 12 * k; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(p.x1, p.y1); ctx.lineTo(p.x2, p.y2); ctx.stroke(); break; }
+      case 'ring': ctx.strokeStyle = p.col; ctx.globalAlpha = k; ctx.lineWidth = 4 * k; const rr = p.r * (1.15 - k * 0.5); ctx.beginPath(); ctx.ellipse(p.x, p.y, rr, rr * 0.55, 0, 0, 7); ctx.stroke(); if (p.fill) { ctx.globalAlpha = k * 0.3; ctx.fillStyle = p.col; ctx.fill(); } break;
+      case 'spin': ctx.translate(p.x, p.y - 14); ctx.rotate((1 - k) * 12); ctx.strokeStyle = p.col; ctx.globalAlpha = k; ctx.lineWidth = 5; ctx.shadowColor = p.col; ctx.shadowBlur = 12; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(0, 0, p.r * 0.7, i * 2.1, i * 2.1 + 1.2); ctx.stroke(); } break;
+      case 'bolt': { ctx.strokeStyle = p.col; ctx.globalAlpha = k; ctx.lineWidth = (p.w || 2.5); ctx.shadowColor = p.col; ctx.shadowBlur = 14; ctx.beginPath(); ctx.moveTo(p.x1, p.y1); const n = 7; for (let i = 1; i < n; i++) { const t = i / n; ctx.lineTo(U.lerp(p.x1, p.x2, t) + Math.sin(p.seed + i * 3 + this.time * 40) * 10, U.lerp(p.y1, p.y2, t) + Math.cos(p.seed + i * 5) * 8); } ctx.lineTo(p.x2, p.y2); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke(); break; }
+      case 'plus': ctx.fillStyle = p.col; ctx.globalAlpha = k; ctx.fillRect(p.x - 4, p.y - 1.2, 8, 2.4); ctx.fillRect(p.x - 1.2, p.y - 4, 2.4, 8); break;
+      case 'ghost': ctx.globalAlpha = k * 0.5; ctx.translate(p.x, p.y - (1 - k) * 40); drawChamp(ctx, CH[p.champ], { noShadow: true, scale: 1 }); break;
+      case 'cast': ctx.strokeStyle = p.col; ctx.globalAlpha = k; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(p.x, p.y, 26 * (1.4 - k), 10 * (1.4 - k), 0, 0, 7); ctx.stroke(); break;
+      case 'smoke': ctx.fillStyle = p.col; ctx.globalAlpha = k * 0.5; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (1.5 - k * 0.5), 0, 7); ctx.fill(); break;
+      case 'reap': ctx.translate(p.x, p.y); ctx.strokeStyle = '#c9b2ff'; ctx.globalAlpha = k; ctx.lineWidth = 6; ctx.shadowColor = '#9d7bff'; ctx.shadowBlur = 20; ctx.beginPath(); ctx.arc(0, 0, 30, -2.5 + (1 - k) * 3, -0.5 + (1 - k) * 3); ctx.stroke(); break;
+      default: ctx.fillStyle = p.col; ctx.globalAlpha = Math.min(1, k * 1.5); ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (0.4 + k * 0.6), 0, 7); ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+function drawPillar(ctx, p, T) {
+  ctx.save(); ctx.translate(p.x, p.y);
+  ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(4, 8, p.r + 6, p.r * 0.45, 0, 0, 7); ctx.fill();
+  const g = ctx.createLinearGradient(-p.r, 0, p.r, 0); g.addColorStop(0, '#59607e'); g.addColorStop(0.5, '#8a92b4'); g.addColorStop(1, '#3d4360');
+  ctx.fillStyle = g; ctx.fillRect(-p.r * 0.75, -70, p.r * 1.5, 72);
+  ctx.fillStyle = '#4a5070'; ctx.beginPath(); ctx.ellipse(0, 2, p.r * 0.95, p.r * 0.4, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#9aa2c4'; ctx.beginPath(); ctx.ellipse(0, -70, p.r * 0.9, p.r * 0.36, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#7fe8ff'; ctx.shadowColor = '#7fe8ff'; ctx.shadowBlur = 16; ctx.globalAlpha = 0.6 + Math.sin(T * 2 + p.x) * 0.3;
+  ctx.beginPath(); ctx.moveTo(0, -50); ctx.lineTo(5, -38); ctx.lineTo(0, -26); ctx.lineTo(-5, -38); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+function drawCrownIcon(ctx, x, y, s) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.shadowColor = '#ffd76a'; ctx.shadowBlur = 20; ctx.fillStyle = '#ffd76a';
+  ctx.beginPath(); ctx.moveTo(-14, 6); ctx.lineTo(-16, -8); ctx.lineTo(-7, -1); ctx.lineTo(0, -12); ctx.lineTo(7, -1); ctx.lineTo(16, -8); ctx.lineTo(14, 6); ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0; ctx.fillStyle = '#b8862f'; ctx.fillRect(-14, 4, 28, 4);
+  ctx.fillStyle = '#ff4f7a'; ctx.beginPath(); ctx.arc(0, -3, 2.5, 0, 7); ctx.fill();
+  ctx.restore();
+}
+
+// ===== Tiny synth SFX =====
+const SFX = (() => {
+  let ac = null, on = true, last = {};
+  const get = () => { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { on = false; } } return ac; };
+  const tone = (key, f, d, type = 'square', vol = 0.05, slide = 0) => {
+    if (!on || !window.SFX_ENABLED) return; const a = get(); if (!a) return;
+    const now = a.currentTime; if (last[key] && now - last[key] < 0.05) return; last[key] = now;
+    try {
+      const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, now);
+      if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f * slide), now + d);
+      g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.0001, now + d);
+      o.connect(g); g.connect(a.destination); o.start(now); o.stop(now + d);
+    } catch (e) { }
+  };
+  return {
+    unlock() { const a = get(); if (a && a.state === 'suspended') a.resume(); },
+    hit: () => tone('hit', 180 + Math.random() * 60, 0.06, 'square', 0.02, 0.5),
+    boom: () => tone('boom', 120, 0.35, 'sawtooth', 0.06, 0.25),
+    zap: () => tone('zap', 900, 0.15, 'sawtooth', 0.03, 0.3),
+    heal: () => tone('heal', 520, 0.2, 'sine', 0.04, 1.6),
+    kill: () => { tone('k1', 660, 0.12, 'square', 0.05, 1.2); setTimeout(() => tone('k2', 990, 0.18, 'square', 0.04, 1.1), 90); },
+    ult: () => tone('ult', 260, 0.4, 'triangle', 0.07, 2.2),
+    horn: () => { tone('h1', 330, 0.5, 'sawtooth', 0.04, 1); setTimeout(() => tone('h2', 440, 0.6, 'sawtooth', 0.04, 1), 160); },
+    click: () => tone('click', 700, 0.04, 'square', 0.025, 0.8),
+  };
+})();
+
+// ===== Game state =====
+const SAVE_KEY = 'bannerfall_save_v1';
+let G = null;
+window.SFX_ENABLED = true;
+const store = {
+  get() { try { return localStorage.getItem(SAVE_KEY); } catch (e) { return null; } },
+  set(v) { try { localStorage.setItem(SAVE_KEY, v); } catch (e) { } },
+  del() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } },
+};
+function save() { if (G) store.set(JSON.stringify(G)); }
+function loadSave(str) {
+  try { const g = JSON.parse(str); if (!g || !g.teams) return false; G = g; PATCH = G.patch.mods || {}; window.SFX_ENABLED = G.sound !== false; return true; } catch (e) { return false; }
+}
+const $ = s => document.querySelector(s);
+const userTeam = () => G.teams[G.user];
+const pById = id => { for (const t of G.teams) { const p = t.roster.find(x => x.id === id); if (p) return p; } return G.freeAgents.find(x => x.id === id); };
+const REG_WEEKS = 7;
+const FAC = {
+  training: { name: 'Training Center', icon: 'dumbbell', eff: l => `Training gains +${(l - 1) * 30}%` },
+  recovery: { name: 'Recovery Lounge', icon: 'heart', eff: l => `+${8 + l * 4} condition recovered each week` },
+  analyst: { name: 'Analyst Room', icon: 'chart', eff: l => `Team deals +${l - 1}% damage${l >= 2 ? '; reveals rival comfort picks in draft' : ''}` },
+  arena: { name: 'Fan Arena', icon: 'stadium', eff: l => `Fan income +${(l - 1) * 25}%, fan growth +${(l - 1) * 20}%` },
+};
+const FAC_COST = [0, 0, 150, 320, 560, 900];
+const SPONSORS = ['Aurora Energy', 'Titan Gear', 'PixelPop Snacks', 'Nebula Bank', 'Quantum Cola', 'Ironclad Motors', 'Lumen Optics', 'Starlight Air', 'Vertex Chairs', 'Moonbrew Coffee'];
+
+function newGame(name, abbr, color, emblem) {
+  const pool = U.shuffle(TEAM_NAMES).filter(t => t[0].toLowerCase() !== name.toLowerCase()).slice(0, 7);
+  const colors = U.shuffle(TEAM_COLORS.filter(c => c !== color));
+  const ems = U.shuffle(EMBLEMS);
+  const tiers = U.shuffle([0.8, 0.7, 0.62, 0.55, 0.47, 0.4, 0.32]);
+  const teams = [mkTeam(name, abbr, color, emblem, 0.37, true)];
+  pool.forEach((t, i) => teams.push(mkTeam(t[0], t[1], colors[i % colors.length], ems[i % ems.length], tiers[i], false)));
+  teams.forEach((t, i) => t.id = i);
+  G = { v: 1, season: 1, week: 0, phase: 'regular', money: 800, fans: 5000, user: 0, teams,
+    freeAgents: Array.from({ length: 14 }, () => genFA()),
+    facilities: { training: 1, recovery: 1, analyst: 1, arena: 1 }, training: {}, news: [], champStats: {},
+    patch: { mods: {}, notes: ['Season 1 launch patch: all champions at base values.'] }, playoffs: null, sponsor: null, sponsorOffers: null,
+    history: [], schedule: makeSchedule(8), results: [], finance: [], sound: true };
+  PATCH = G.patch.mods;
+  resetChampStats();
+  offerSponsors();
+  addNews(`Welcome, coach! ${name} join the Bannerfall League for Season 1. Pick a sponsor, set your starters and train up before Week 1.`, 'big');
+  save();
+}
+function mkTeam(name, abbr, color, emblem, tier, user) {
+  const roster = [];
+  for (let i = 0; i < 4; i++) roster.push(genPlayer(U.clamp(tier + U.rnd(-0.08, 0.08) + (user && i === 0 ? 0.1 : 0), 0.08, 0.95)));
+  const t = { name, abbr, color, emblem, user, roster, starters: [], tactic: user ? 'balanced' : U.pick(Object.keys(TACTICS)), w: 0, l: 0, gw: 0, gl: 0 };
+  autoStarters(t); return t;
+}
+function genFA(young) { const p = young ? genPlayer(U.rnd(0.12, 0.42), 17, 19) : genPlayer(U.rnd(0.15, 0.62)); p.years = 2; return p; }
+function pScore(p) { return ovr(p) * (0.85 + p.cond * 0.0015); }
+function autoStarters(t) { t.starters = t.roster.slice().sort((a, b) => pScore(b) - pScore(a)).slice(0, 3).map(p => p.id); }
+function starters(t) {
+  let s = t.starters.map(id => t.roster.find(p => p.id === id)).filter(Boolean);
+  if (s.length < 3) { const rest = t.roster.filter(p => !s.includes(p)).sort((a, b) => pScore(b) - pScore(a)); s = s.concat(rest.slice(0, 3 - s.length)); t.starters = s.map(p => p.id); }
+  return s;
+}
+function makeSchedule(n) {
+  const ids = [...Array(n).keys()], rounds = [];
+  for (let r = 0; r < n - 1; r++) {
+    const pairs = [];
+    for (let i = 0; i < n / 2; i++) { const a = ids[i], b = ids[n - 1 - i]; pairs.push(r % 2 ? [b, a] : [a, b]); }
+    rounds.push(pairs); ids.splice(1, 0, ids.pop());
+  }
+  return U.shuffle(rounds);
+}
+function resetChampStats() { G.champStats = {}; CHAMPS.forEach(c => G.champStats[c.id] = { pick: 0, ban: 0, win: 0, games: 0 }); }
+function standings() { return G.teams.slice().sort((a, b) => b.w - a.w || (b.gw - b.gl) - (a.gw - a.gl) || b.gw - a.gw); }
+function addNews(s, type = '') { G.news.unshift({ s, type, when: `S${G.season} · ${weekLabel(true)}` }); if (G.news.length > 60) G.news.length = 60; }
+function weekLabel(short) {
+  if (G.phase === 'regular') return short ? `Wk ${G.week + 1}` : `Week ${G.week + 1} of ${REG_WEEKS}`;
+  if (G.phase === 'playoffs') return G.playoffs.stage === 'semis' ? 'Semifinals' : G.playoffs.stage === 'final' ? 'Grand Final' : 'Season over';
+  return 'Offseason';
+}
+function offerSponsors() {
+  const m = (1 + (G.season - 1) * 0.12) * (1 + G.fans / 60000);
+  const names = U.shuffle(SPONSORS);
+  G.sponsorOffers = [
+    { name: names[0], weekly: Math.round(60 * m), win: 0, title: 0, style: 'Steady pay' },
+    { name: names[1], weekly: Math.round(30 * m), win: Math.round(42 * m), title: 0, style: 'Win bonus' },
+    { name: names[2], weekly: Math.round(20 * m), win: Math.round(14 * m), title: Math.round(550 * m), style: 'Title chaser' },
+  ];
+}
+function weeklyIncome() {
+  const s = G.sponsor || { weekly: 0 };
+  return { sponsor: s.weekly, fans: Math.round(G.fans / 1000 * 8 * (1 + 0.25 * (G.facilities.arena - 1))) };
+}
+function weeklyCosts() {
+  const sal = userTeam().roster.reduce((a, p) => a + p.salary, 0);
+  const up = Object.values(G.facilities).reduce((a, l) => a + l, 0) * 3;
+  return { salaries: sal, upkeep: up };
+}
+
+// ===== Small UI helpers =====
+function avatar(p, s = 44) {
+  const h = p.hue;
+  return `<div class="avatar" style="width:${s}px;height:${s}px;font-size:${s * 0.48}px;background:linear-gradient(135deg,hsl(${h} 70% 48%),hsl(${(h + 50) % 360} 65% 26%))">${U.esc(p.tag[0])}</div>`;
+}
+const EMB_PATH = {
+  wolf: 'M12 30 L13 15 L18 21 L20 13 L22 21 L27 15 L28 30 L20 36 Z',
+  star: 'M20 11 L23 19 L31 19 L25 24 L27 32 L20 27 L13 32 L15 24 L9 19 L17 19 Z',
+  bolt: 'M23 10 L13 25 H19 L16 37 L28 20 H22 Z',
+  crown: 'M11 30 L10 16 L15 22 L20 13 L25 22 L30 16 L29 30 Z',
+  wing: 'M10 30 C12 20 20 14 31 12 C27 16 28 19 25 21 C28 21 27 25 23 26 C25 28 21 31 10 30 Z',
+  flame: 'M20 9 C27 17 30 22 28 29 C26 36 14 36 12 29 C10 23 16 20 17 14 C20 19 22 20 20 9 Z',
+  fang: 'M12 13 H28 L25 20 L22 34 L20 22 L18 34 L15 20 Z',
+  gem: 'M20 10 L30 20 L20 36 L10 20 Z M10 20 H30',
+};
+function emblem(t, s = 36) {
+  return `<svg width="${s}" height="${s * 1.15}" viewBox="0 0 40 46" aria-label="${U.esc(t.name)} emblem"><defs><linearGradient id="eg${t.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t.color}"/><stop offset="1" stop-color="${shade(t.color, -0.45)}"/></linearGradient></defs><path d="M20 2 L37 8 V22 C37 33 29 40 20 44 C11 40 3 33 3 22 V8 Z" fill="url(#eg${t.id})" stroke="rgba(255,255,255,.55)" stroke-width="1.5"/><path d="${EMB_PATH[t.emblem] || EMB_PATH.star}" fill="rgba(255,255,255,.92)" stroke="rgba(0,0,0,.25)" stroke-width="1"/></svg>`;
+}
+function stars(pot) { const n = Math.round(pot / 20); return `<span class="stars" title="Potential ${pot}">${'★'.repeat(n)}<span style="opacity:.25">${'★'.repeat(5 - n)}</span></span>`; }
+function condCol(c) { return c > 70 ? 'var(--good)' : c > 45 ? 'var(--gold)' : 'var(--bad)'; }
+function roleTag(r) { return `<span class="tag" style="color:${ROLES[r].color}">${r}</span>`; }
+function toast(s) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = s; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
+function modal(html) { $('#modalRoot').innerHTML = `<div class="modal"><div class="card">${html}</div></div>`; }
+function closeModal() { $('#modalRoot').innerHTML = ''; }
+const ICONS = {
+  home: 'M3 11 L12 3 L21 11 V21 H14 V14 H10 V21 H3 Z', roster: 'M8 11 a4 4 0 1 0 0-8 a4 4 0 1 0 0 8 M1 21 c0-4 3-7 7-7 s7 3 7 7 Z M17 11 a3 3 0 1 0 0-6 M16 14 c4 0 7 3 7 7 h-5',
+  training: 'M2 10 H5 V14 H2 Z M5 7 H8 V17 H5 Z M8 11 H16 V13 H8 Z M16 7 H19 V17 H16 Z M19 10 H22 V14 H19 Z', market: 'M3 7 H21 L19 17 H5 Z M8 7 V4 H16 V7 M9 21 a1.5 1.5 0 1 0 0-.1 M16 21 a1.5 1.5 0 1 0 0-.1',
+  facilities: 'M2 21 V9 L8 5 V9 L14 5 V9 L20 5 V21 Z', league: 'M7 4 H17 V8 C17 12 14 14 12 14 C10 14 7 12 7 8 Z M12 14 V18 M8 21 H16 L15 18 H9 Z M7 6 H3 C3 9 5 10 7 10 M17 6 H21 C21 9 19 10 17 10',
+  champions: 'M12 2 L15 9 L22 9 L16 14 L18 21 L12 17 L6 21 L8 14 L2 9 L9 9 Z', club: 'M12 2 L21 6 V12 C21 17 17 21 12 22 C7 21 3 17 3 12 V6 Z',
+};
+const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${ICONS[k]}"/></svg>`;
+
+// ===== Shell =====
+let screen = 'home';
+const NAV = [['home', 'Home'], ['roster', 'Roster'], ['training', 'Training'], ['market', 'Market'], ['facilities', 'Facilities'], ['league', 'League'], ['champions', 'Champions'], ['club', 'Club']];
+function renderShell() {
+  const t = userTeam();
+  $('#top').innerHTML = `<div class="brand">BANNERFALL</div>
+    <div class="row" style="gap:8px">${emblem(t, 28)}<b class="disp" style="font-size:20px">${U.esc(t.name)}</b><span class="muted">${t.w}–${t.l}</span></div>
+    <div style="flex:1"></div>
+    <div class="stat"><span>Season ${G.season}</span><b>${weekLabel()}</b></div>
+    <div class="stat"><span>Budget</span><b class="${G.money < 0 ? 'bad' : 'gold'}">${U.money(G.money)}</b></div>
+    <div class="stat"><span>Fans</span><b>${G.fans.toLocaleString()}</b></div>
+    <button class="btn small" data-act="sound" aria-label="Toggle sound">${window.SFX_ENABLED ? 'Sound on' : 'Sound off'}</button>`;
+  $('#nav').innerHTML = NAV.map(([k, n]) => `<button data-act="nav" data-v="${k}" class="${screen === k ? 'on' : ''}">${icon(k)}<span>${n}</span></button>`).join('');
+}
+function go(s) { screen = s; renderShell(); const f = SCREENS[s]; $('#main').innerHTML = f(); window.scrollTo(0, 0); }
+function refresh() { go(screen); }
+
+// ===== Screens =====
+const SCREENS = {
+  home() {
+    const t = userTeam(), fx = nextFixture();
+    let hero = '';
+    if (fx && fx.opp != null) {
+      const o = G.teams[fx.opp], ov = Math.round(starters(o).reduce((a, p) => a + ovr(p), 0) / 3), my = Math.round(starters(t).reduce((a, p) => a + ovr(p), 0) / 3);
+      hero = `<div class="card" style="background:linear-gradient(120deg,${t.color}33,transparent 45%,transparent 55%,${o.color}33),var(--panel);padding:22px">
+        <div class="muted" style="font-weight:600">${fx.label} · Best of ${fx.bo}</div>
+        <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin:14px 0">
+          <div class="row" style="gap:14px">${emblem(t, 64)}<div><h2 style="font-size:clamp(22px,3vw,34px)">${U.esc(t.name)}</h2><div class="muted">${t.w}–${t.l} · Team rating ${my}</div></div></div>
+          <div class="disp" style="font-size:40px;color:var(--gold)">VS</div>
+          <div class="row" style="gap:14px;justify-content:flex-end;text-align:right"><div><h2 style="font-size:clamp(22px,3vw,34px)">${U.esc(o.name)}</h2><div class="muted">${o.w}–${o.l} · Team rating ${ov} · ${TACTICS[o.tactic].name}</div></div>${emblem(o, 64)}</div>
+        </div>
+        <div class="row"><button class="btn primary" data-act="play" ${G.sponsorOffers ? 'disabled' : ''}>Go to match day</button>${G.sponsorOffers ? '<span class="muted">Choose a sponsor first.</span>' : `<span class="muted">Starters: ${starters(t).map(p => U.esc(p.tag)).join(', ')}</span>`}</div></div>`;
+    } else if (fx && fx.sim) {
+      hero = `<div class="card"><h2 style="font-size:30px">${fx.label}</h2><p class="muted">${U.esc(t.name)} ${fx.why}</p><button class="btn primary" data-act="simstage">Simulate ${fx.label}</button></div>`;
+    } else if (G.phase === 'done') {
+      hero = `<div class="card"><h2 style="font-size:30px">Season ${G.season} complete</h2><p class="muted">Champions: ${U.esc(G.teams[G.playoffs.champion].name)}</p><button class="btn primary" data-act="seasonend">Season review &amp; offseason</button></div>`;
+    }
+    const sp = G.sponsorOffers ? `<div class="card"><h3 style="font-size:24px">Choose a season sponsor</h3><p class="muted">One deal for the whole season. Income is paid weekly.</p><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">${G.sponsorOffers.map((s, i) => `<div class="card" style="background:var(--bg2)"><b class="disp" style="font-size:22px">${s.name}</b><div class="muted">${s.style}</div><div style="margin:8px 0">${U.money(s.weekly)}/week${s.win ? `<br>+${U.money(s.win)} per series win` : ''}${s.title ? `<br>+${U.money(s.title)} if you win the title` : ''}</div><button class="btn small" data-act="sponsor" data-v="${i}">Sign deal</button></div>`).join('')}</div></div>` : '';
+    const st = standings();
+    const inc = weeklyIncome(), cost = weeklyCosts(), net = inc.sponsor + inc.fans - cost.salaries - cost.upkeep;
+    return `<div class="ptitle"><h1>Command center</h1><span class="muted">Season ${G.season} · ${weekLabel()}</span></div>
+      <div class="grid">${sp}${hero}
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+        <div class="card"><h3 style="font-size:22px;margin-bottom:8px">Standings</h3><table><tr><th>#</th><th>Team</th><th class="n">W–L</th><th class="n">Games</th></tr>${st.map((x, i) => `<tr style="${x.user ? 'background:rgba(255,207,90,.08)' : ''}"><td>${i + 1}</td><td><div class="row" style="gap:6px">${emblem(x, 18)}${U.esc(x.name)}</div></td><td class="n">${x.w}–${x.l}</td><td class="n">${x.gw}–${x.gl}</td></tr>`).join('')}</table><div class="muted" style="font-size:13px;margin-top:6px">Top 4 reach the playoffs.</div></div>
+        <div class="card"><h3 style="font-size:22px;margin-bottom:8px">Squad readiness</h3>${starters(t).map(p => `<div class="row" style="margin:8px 0">${avatar(p, 38)}<div style="flex:1"><b>${U.esc(p.tag)}</b> <span class="muted">${ovr(p)} OVR</span><div class="bar"><i style="width:${p.cond}%;background:${condCol(p.cond)}"></i></div></div><span class="num" style="font-size:18px">${Math.round(p.cond)}%</span></div>`).join('')}
+          <hr style="border:0;border-top:1px solid var(--line);margin:12px 0"><div class="row" style="justify-content:space-between"><span class="muted">Est. weekly net</span><b class="num ${net >= 0 ? 'good' : 'bad'}" style="font-size:22px">${net >= 0 ? '+' : ''}${U.money(net)}</b></div><div class="muted" style="font-size:13px">Income ${U.money(inc.sponsor + inc.fans)} · Salaries ${U.money(cost.salaries)} · Upkeep ${U.money(cost.upkeep)}</div></div>
+        <div class="card"><h3 style="font-size:22px;margin-bottom:8px">League news</h3><ul class="news">${G.news.slice(0, 8).map(n => `<li><span class="muted" style="font-size:12px">${n.when}</span><br>${n.type === 'big' ? '<b>' + U.esc(n.s) + '</b>' : U.esc(n.s)}</li>`).join('')}</ul></div>
+      </div></div>`;
+  },
+  roster() {
+    const t = userTeam(), st = t.starters;
+    return `<div class="ptitle"><h1>Roster</h1><span class="muted">${t.roster.length}/6 players · pick exactly 3 starters</span></div>
+      <div class="card" style="margin-bottom:14px"><div class="row"><b>Team tactic</b>${Object.entries(TACTICS).map(([k, v]) => `<button class="btn small ${t.tactic === k ? 'primary' : ''}" style="${t.tactic === k ? 'font-size:14px' : ''}" data-act="tactic" data-v="${k}">${v.name}</button>`).join('')}<span class="muted">${TACTICS[t.tactic].desc}</span></div></div>
+      <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(290px,1fr))">${t.roster.map(p => playerCard(p, st.includes(p.id))).join('')}</div>`;
+  },
+  training() {
+    const t = userTeam(), lv = G.facilities.training;
+    return `<div class="ptitle"><h1>Training</h1><span class="muted">${FAC.training.eff(lv)} · plans apply when the week ends</span></div>
+      <div class="card scroll"><table class="stack"><tr><th>Player</th><th class="n">ATK</th><th class="n">DEF</th><th>Potential</th><th>Condition</th><th>Focus this week</th><th>Last week</th></tr>
+      ${t.roster.map(p => { const f = G.training[p.id] || 'bal'; return `<tr><td><div class="row" style="gap:8px">${avatar(p, 32)}<div><b>${U.esc(p.tag)}</b><div class="muted" style="font-size:12px">Age ${p.age}${p.trait ? ' · ' + p.trait : ''}</div></div></div></td><td class="n num" style="font-size:18px">${Math.round(p.atk)}</td><td class="n num" style="font-size:18px">${Math.round(p.def)}</td><td>${stars(p.pot)}</td><td><div class="bar" style="width:90px"><i style="width:${p.cond}%;background:${condCol(p.cond)}"></i></div></td>
+        <td><select data-act="trainsel" data-v="${p.id}" aria-label="Training focus for ${U.esc(p.tag)}"><option value="bal" ${f === 'bal' ? 'selected' : ''}>Balanced</option><option value="atk" ${f === 'atk' ? 'selected' : ''}>Attack drills</option><option value="def" ${f === 'def' ? 'selected' : ''}>Defense drills</option><option value="rest" ${f === 'rest' ? 'selected' : ''}>Rest (+condition)</option>${CHAMPS.map(c => `<option value="c:${c.id}" ${f === 'c:' + c.id ? 'selected' : ''}>Practice ${c.name} (${p.mastery[c.id]})</option>`).join('')}</select></td>
+        <td class="muted" style="font-size:13px">${p.lastGain || '—'}</td></tr>`; }).join('')}</table></div>
+      <div class="card" style="margin-top:14px"><h3 style="font-size:20px">How training works</h3><p class="muted" style="margin:6px 0 0">Young players with high potential grow fastest; players near their potential barely move. Drills cost a little condition, Rest restores a lot. Champion practice raises mastery, which boosts damage and toughness on that champion. Playing a champion in matches also builds mastery.</p></div>`;
+  },
+  market() {
+    const t = userTeam(), fa = G.freeAgents.slice().sort((a, b) => ovr(b) - ovr(a));
+    return `<div class="ptitle"><h1>Transfer market</h1><span class="muted">Budget ${U.money(G.money)} · roster ${t.roster.length}/6 · new free agents arrive weekly</span></div>
+      <div class="card scroll"><table class="stack"><tr><th>Player</th><th class="n">OVR</th><th class="n">ATK</th><th class="n">DEF</th><th>Pot.</th><th>Best champions</th><th class="n">Salary</th><th class="n">Signing fee</th><th></th></tr>
+      ${fa.map(p => `<tr><td><div class="row" style="gap:8px">${avatar(p, 32)}<div><b>${U.esc(p.tag)}</b><div class="muted" style="font-size:12px">${U.esc(p.name)} · Age ${p.age}${p.trait ? ' · ' + p.trait : ''}</div></div></div></td><td class="n num" style="font-size:20px">${ovr(p)}</td><td class="n">${Math.round(p.atk)}</td><td class="n">${Math.round(p.def)}</td><td>${stars(p.pot)}</td>
+        <td><div class="row" style="gap:4px">${topChamps(p).map(c => `<img src="${champPortrait(c, 32)}" width="30" height="30" alt="${CH[c].name}" title="${CH[c].name} ${p.mastery[c]}">`).join('')}</div></td>
+        <td class="n">${U.money(salaryFor(p))}/wk</td><td class="n">${U.money(signFee(p))}</td><td><button class="btn small" data-act="sign" data-v="${p.id}" ${t.roster.length >= 6 || G.money < signFee(p) ? 'disabled' : ''}>Sign</button></td></tr>`).join('')}</table></div>`;
+  },
+  facilities() {
+    return `<div class="ptitle"><h1>Facilities</h1><span class="muted">Upkeep ${U.money(weeklyCosts().upkeep)}/week (3K per level)</span></div>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr))">${Object.entries(FAC).map(([k, f]) => { const l = G.facilities[k], cost = FAC_COST[l + 1]; return `<div class="card"><div class="row" style="justify-content:space-between"><h3 style="font-size:24px">${f.name}</h3><span class="num gold" style="font-size:22px">Lv ${l}</span></div>
+        <div class="row" style="gap:4px;margin:8px 0">${[1, 2, 3, 4, 5].map(i => `<i style="flex:1;height:8px;border-radius:4px;background:${i <= l ? 'var(--gold)' : '#28305a'}"></i>`).join('')}</div>
+        <p style="margin:6px 0">${f.eff(l)}</p>${l < 5 ? `<p class="muted" style="margin:6px 0">Next: ${f.eff(l + 1)}</p><button class="btn" data-act="upgrade" data-v="${k}" ${G.money < cost ? 'disabled' : ''}>Upgrade · ${U.money(cost)}</button>` : '<p class="good">Maxed out</p>'}</div>`; }).join('')}</div>`;
+  },
+  league() {
+    const st = standings(), po = G.playoffs;
+    const allP = G.teams.flatMap(t => t.roster.map(p => ({ p, t }))).filter(x => x.p.stats.games > 0);
+    const lead = (k) => allP.slice().sort((a, b) => b.p.stats[k] - a.p.stats[k]).slice(0, 5);
+    const weeks = [...new Set(G.results.filter(r => r.season === G.season).map(r => r.week))].sort((a, b) => b - a);
+    return `<div class="ptitle"><h1>League</h1><span class="muted">Season ${G.season}</span></div>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+      <div class="card"><h3 style="font-size:22px">Standings</h3><div class="scroll"><table><tr><th>#</th><th>Team</th><th class="n">W</th><th class="n">L</th><th class="n">Game diff</th><th>Tactic</th></tr>${st.map((x, i) => `<tr style="${x.user ? 'background:rgba(255,207,90,.08)' : ''}"><td>${i + 1}</td><td><div class="row" style="gap:6px">${emblem(x, 18)}${U.esc(x.name)}</div></td><td class="n">${x.w}</td><td class="n">${x.l}</td><td class="n">${x.gw - x.gl > 0 ? '+' : ''}${x.gw - x.gl}</td><td class="muted">${TACTICS[x.tactic].name}</td></tr>`).join('')}</table></div></div>
+      ${po ? `<div class="card"><h3 style="font-size:22px;margin-bottom:8px">Playoffs</h3><div class="bracket"><div>${po.semis.map((s, i) => seriesRow(s, po.semiRes[i], 'Semifinal')).join('')}</div><div>${po.final ? seriesRow(po.final, po.finalRes, 'Grand Final') : '<div class="muted">Final awaits</div>'}${po.champion != null ? `<div class="gold disp" style="font-size:22px;margin-top:8px">Champions: ${U.esc(G.teams[po.champion].name)}</div>` : ''}</div></div></div>` : ''}
+      <div class="card"><h3 style="font-size:22px">League leaders</h3><div class="grid" style="grid-template-columns:1fr 1fr">${[['k', 'Kills'], ['mvp', 'MVPs']].map(([k, n]) => `<div><b class="muted">${n}</b>${lead(k).map(x => `<div class="row" style="justify-content:space-between;margin:4px 0"><span>${U.esc(x.p.tag)} <span class="muted" style="font-size:12px">${x.t.abbr}</span></span><b class="num">${x.p.stats[k]}</b></div>`).join('') || '<div class="muted">No games yet</div>'}</div>`).join('')}</div></div>
+      <div class="card"><h3 style="font-size:22px">Results</h3>${weeks.length ? weeks.map(w => `<div style="margin-top:8px"><b class="muted">${w >= 100 ? (w === 100 ? 'Semifinals' : 'Grand Final') : 'Week ' + (w + 1)}</b>${G.results.filter(r => r.season === G.season && r.week === w).map(r => resultRow(r)).join('')}</div>`).join('') : '<p class="muted">No results yet.</p>'}</div>
+      </div>`;
+  },
+  champions() {
+    return `<div class="ptitle"><h1>Champions</h1><span class="muted">${U.esc(G.patch.notes[0] || '')}</span></div>
+      <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">${CHAMPS.map(c => { const s = G.champStats[c.id], pm = PATCH[c.id]; const pr = (v) => s.games ? Math.round(v) : '–';
+        return `<div class="card"><div class="cdet"><img src="${champPortrait(c.id, 64)}" width="72" height="72" alt=""><div><div class="row" style="justify-content:space-between"><h3 style="font-size:26px">${c.name}</h3>${roleTag(c.role)}</div>
+        ${pm ? `<div class="${pm.atk * pm.hp >= 1 ? 'good' : 'bad'}" style="font-size:13px;font-weight:700">${pm.atk * pm.hp >= 1 ? '▲ Buffed' : '▼ Nerfed'} this patch</div>` : ''}
+        <div class="muted" style="font-size:13px">HP ${Math.round(c.hp * (pm ? pm.hp : 1))} · ATK ${Math.round(c.atk * (pm ? pm.atk : 1))} · Range ${c.range} · Armor ${c.armor}</div></div></div>
+        <p style="margin:10px 0 4px"><b class="gold">${c.skill.name}</b> <span class="muted">(${c.skill.cd}s)</span> — ${c.skill.desc}</p><p style="margin:4px 0"><b style="color:#ff9ad5">${c.ult.name}</b> <span class="muted">(${c.ult.cd}s)</span> — ${c.ult.desc}</p>
+        <div class="stats3" style="margin-top:10px"><div><b>${s.pick}</b><span>Picks</span></div><div><b>${s.ban}</b><span>Bans</span></div><div><b>${s.games ? Math.round(s.win / s.games * 100) + '%' : '–'}</b><span>Win rate</span></div></div></div>`; }).join('')}</div>`;
+  },
+  club() {
+    const f = G.finance.slice(-6).reverse();
+    return `<div class="ptitle"><h1>Club</h1><span class="muted">Sponsor: ${G.sponsor ? U.esc(G.sponsor.name) : 'none yet'}</span></div>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+      <div class="card"><h3 style="font-size:22px">Finances</h3>${f.length ? `<table><tr><th>When</th><th class="n">Income</th><th class="n">Costs</th><th class="n">Net</th></tr>${f.map(x => `<tr><td>${x.when}</td><td class="n good">${U.money(x.inc)}</td><td class="n bad">${U.money(x.exp)}</td><td class="n">${U.money(x.inc - x.exp)}</td></tr>`).join('')}</table>` : '<p class="muted">No weeks played yet.</p>'}</div>
+      <div class="card"><h3 style="font-size:22px">Trophy room</h3>${G.history.length ? `<table><tr><th>Season</th><th>Champion</th><th>Your finish</th></tr>${G.history.map(h => `<tr><td>${h.season}</td><td>${U.esc(h.champ)}</td><td>${h.place}${h.place === 1 ? ' 🏆' : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Your first season is under way.</p>'}</div>
+      <div class="card"><h3 style="font-size:22px">Save game</h3><p class="muted">The game saves automatically in this browser after every match. To move it to another device, copy the save code and import it there.</p>
+        <div class="row"><button class="btn" data-act="export">Copy save code</button><button class="btn" data-act="import">Import save code</button><button class="btn danger" data-act="wipe">Quit to title</button></div></div>
+      </div>`;
+  },
+};
+function playerCard(p, isStarter) {
+  const t = userTeam();
+  return `<div class="card pcard" style="${isStarter ? 'border-color:#6b5a26;box-shadow:inset 0 0 0 1px rgba(255,207,90,.25)' : ''}">
+    <div class="hd">${avatar(p, 56)}<div style="flex:1"><div class="row" style="gap:6px"><h3 style="font-size:24px">${U.esc(p.tag)}</h3>${isStarter ? '<span class="tag gold">Starter</span>' : '<span class="tag muted">Sub</span>'}</div><div class="muted" style="font-size:13px">${U.esc(p.name)} · Age ${p.age} · ${stars(p.pot)}</div></div><div class="ovr">${ovr(p)}</div></div>
+    <div class="stats3"><div><b>${Math.round(p.atk)}</b><span>Attack</span></div><div><b>${Math.round(p.def)}</b><span>Defense</span></div><div><b style="color:${condCol(p.cond)}">${Math.round(p.cond)}</b><span>Condition</span></div></div>
+    ${p.trait ? `<div style="font-size:13px"><b class="gold">${p.trait}</b> <span class="muted">${TRAITS[p.trait]}</span></div>` : ''}
+    <div class="mast">${topChamps(p).map(c => `<div><img src="${champPortrait(c, 36)}" alt=""><b>${CH[c].name}</b><div class="muted">${p.mastery[c]}</div></div>`).join('')}</div>
+    <div class="muted" style="font-size:13px">Season: ${p.stats.games} games · ${p.stats.k}/${p.stats.d}/${p.stats.a} KDA · ${p.stats.mvp} MVP</div>
+    <div class="muted" style="font-size:13px">Contract: ${U.money(p.salary)}/wk · ${p.years} season${p.years === 1 ? '' : 's'} left</div>
+    <div class="row"><button class="btn small" data-act="starter" data-v="${p.id}">${isStarter ? 'Bench' : 'Make starter'}</button>${p.years <= 1 ? `<button class="btn small" data-act="extend" data-v="${p.id}">Extend 2y · ${U.money(salaryFor(p))}/wk</button>` : ''}<button class="btn small danger" data-act="release" data-v="${p.id}" ${t.roster.length <= 3 ? 'disabled' : ''}>Release</button></div></div>`;
+}
+function seriesRow(s, res, label) {
+  const [a, b] = s; return `<div class="muted" style="font-size:12px;margin-top:6px">${label}</div>${[a, b].map((x, i) => `<div class="mrow" style="${res && res.winner === x ? 'outline:1px solid var(--gold)' : ''}"><span class="row" style="gap:6px">${emblem(G.teams[x], 18)}${U.esc(G.teams[x].name)}</span><b class="num">${res ? res.score[i] : ''}</b></div>`).join('')}`;
+}
+function resultRow(r) {
+  const A = G.teams[r.a], B = G.teams[r.b];
+  return `<div class="mrow"><span class="row" style="gap:6px;${r.wa > r.wb ? 'font-weight:700' : 'opacity:.7'}">${emblem(A, 16)}${U.esc(A.abbr)}</span><b class="num">${r.wa} – ${r.wb}</b><span class="row" style="gap:6px;${r.wb > r.wa ? 'font-weight:700' : 'opacity:.7'}">${U.esc(B.abbr)}${emblem(B, 16)}</span></div>`;
+}
+
+// ===== Fixtures =====
+function nextFixture() {
+  const u = G.user;
+  if (G.phase === 'regular') {
+    const pair = G.schedule[G.week].find(p => p.includes(u));
+    return { opp: pair[0] === u ? pair[1] : pair[0], bo: 3, kind: 'regular', label: `Week ${G.week + 1}`, home: pair[0] === u };
+  }
+  if (G.phase === 'playoffs') {
+    const po = G.playoffs;
+    if (po.stage === 'semis') {
+      const i = po.semis.findIndex(s => s.includes(u));
+      if (i >= 0 && !po.semiRes[i]) { const s = po.semis[i]; return { opp: s[0] === u ? s[1] : s[0], bo: 3, kind: 'semi', label: 'Playoff semifinal', home: s[0] === u, idx: i }; }
+      return { sim: true, label: 'Semifinals', why: 'did not make the playoffs this season.' };
+    }
+    if (po.stage === 'final') {
+      if (po.final.includes(u)) return { opp: po.final[0] === u ? po.final[1] : po.final[0], bo: 5, kind: 'final', label: 'GRAND FINAL', home: po.final[0] === u };
+      return { sim: true, label: 'Grand Final', why: 'are out — watch the results come in.' };
+    }
+  }
+  return null;
+}
+
+// ===== AI draft =====
+const DRAFT_SEQ = [[0, 'B'], [1, 'B'], [0, 'B'], [1, 'B'], [0, 'P'], [1, 'P'], [1, 'P'], [0, 'P'], [0, 'P'], [1, 'P']];
+function metaScore(c) {
+  const s = G.champStats[c], pm = PATCH[c];
+  const wr = s ? (s.win + 6) / (s.games + 12) : 0.5;
+  return (wr - 0.5) * 1.2 + (pm ? (pm.atk - 1) + (pm.hp - 1) * 0.6 : 0);
+}
+function draftTaken(D) { return new Set([...D.bans[0], ...D.bans[1], ...D.picks[0], ...D.picks[1]].filter(Boolean)); }
+function aiDraftAction(D, side, kind) {
+  const taken = draftTaken(D), avail = CHAMPS.filter(c => !taken.has(c.id));
+  if (kind === 'B') {
+    const opp = D.players[1 - side];
+    let best = null, bs = -1e9;
+    for (const c of avail) { const m = Math.max(...opp.map(p => p.mastery[c.id])) / 100; const s = m * 0.8 + metaScore(c.id) + Math.random() * 0.2; if (s > bs) { bs = s; best = c.id; } }
+    return { champ: best };
+  }
+  const mine = D.picks[side], roles = mine.filter(Boolean).map(id => CH[id].role);
+  const front = roles.some(r => r === 'Tank' || r === 'Fighter');
+  let best = null, bs = -1e9;
+  mine.forEach((pk, slot) => {
+    if (pk) return;
+    const p = D.players[side][slot];
+    for (const c of avail) {
+      let s = p.mastery[c.id] / 100 + metaScore(c.id) * 0.8 + Math.random() * 0.18;
+      if (roles.includes(c.role)) s -= 0.3;
+      if (!front && (c.role === 'Tank' || c.role === 'Fighter')) s += 0.12;
+      if (roles.length === 2 && !front && !(c.role === 'Tank' || c.role === 'Fighter')) s -= 0.25;
+      if (s > bs) { bs = s; best = { champ: c.id, slot }; }
+    }
+  });
+  return best;
+}
+function aiTeamBonus(t) { return t.user ? 1 + (G.facilities.analyst - 1) * 0.01 : 1 + Math.min(4, Math.floor(G.season / 2)) * 0.01; }
+function battleTeam(t, picks, players, tactic) {
+  return { name: t.name, abbr: t.abbr, color: t.color, tactic: tactic || t.tactic, bonus: aiTeamBonus(t), picks: picks.map((c, i) => ({ champ: c, player: players[i] })) };
+}
+function hueOf(hex) { const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, gg = ((n >> 8) & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), d = mx - mn; if (d < 0.08) return -1; let h = mx === r ? ((gg - b) / d) % 6 : mx === gg ? (b - r) / d + 2 : (r - gg) / d + 4; return (h * 60 + 360) % 360; }
+function fixColors(a, b) { const h1 = hueOf(a.color), h2 = hueOf(b.color); const dh = h1 < 0 || h2 < 0 ? (h1 === h2 ? 0 : 180) : Math.min(Math.abs(h1 - h2), 360 - Math.abs(h1 - h2)); if (dh < 50) { const opts = ['#ff3d5a', '#ffc531', '#3d8bff', '#2ee6a6', '#a970ff']; b.color = opts.map(c => [c, Math.min(Math.abs(hueOf(c) - h1), 360 - Math.abs(hueOf(c) - h1))]).sort((x, y) => y[1] - x[1])[0][0]; } }
+function recordBattle(b, draft) {
+  const r = b.result();
+  for (const u of b.units) {
+    const p = u.p, s = u.stats;
+    p.stats.k += s.k; p.stats.d += s.d; p.stats.a += s.a; p.stats.games++; p.stats.dmg += Math.round(s.dmg);
+    p.career.k += s.k; p.career.d += s.d; p.career.a += s.a; p.career.games++;
+    if (u === r.mvp) { p.stats.mvp++; p.career.mvp++; }
+    p.mastery[u.c.id] = Math.min(100, p.mastery[u.c.id] + 1.5);
+    const cs = G.champStats[u.c.id]; cs.games++; if (u.team === r.winner) cs.win++;
+  }
+  if (draft) { [0, 1].forEach(s => { draft.bans[s].forEach(c => G.champStats[c].ban++); draft.picks[s].forEach(c => G.champStats[c].pick++); }); }
+  return r;
+}
+function simGame(ta, tb, decider) {
+  const pa = starters(ta), pb = starters(tb);
+  const D = { bans: [[], []], picks: [[null, null, null], [null, null, null]], players: [pa, pb] };
+  const flip = Math.random() < 0.5;
+  for (const [s0, k] of DRAFT_SEQ) { const s = flip ? 1 - s0 : s0; const a = aiDraftAction(D, s, k); if (k === 'B') D.bans[s].push(a.champ); else D.picks[s][a.slot] = a.champ; }
+  const A = battleTeam(ta, D.picks[0], pa), B = battleTeam(tb, D.picks[1], pb); fixColors(A, B);
+  const b = new Battle([A, B], { decider });
+  b.runHeadless();
+  return { r: recordBattle(b, D), b };
+}
+function simSeries(a, b, bo) {
+  const ta = G.teams[a], tb = G.teams[b], need = Math.ceil(bo / 2), w = [0, 0];
+  let star = null;
+  while (w[0] < need && w[1] < need) {
+    const { r } = simGame(ta, tb, w[0] === need - 1 && w[1] === need - 1);
+    w[r.winner]++;
+    for (const u of r.units) if (u.stats.k >= 7 && (!star || u.stats.k > star.k)) star = { k: u.stats.k, name: u.p.tag, champ: u.c.name, team: (u.team ? tb : ta).name };
+  }
+  [ta, tb].forEach(t => starters(t).forEach(p => p.cond = Math.max(10, p.cond - (p.trait === 'Ironman' ? 5 : 10))));
+  return { w, star };
+}
+function applySeries(a, b, w, kind, weekKey) {
+  const ta = G.teams[a], tb = G.teams[b];
+  if (kind === 'regular') { if (w[0] > w[1]) { ta.w++; tb.l++; } else { tb.w++; ta.l++; } ta.gw += w[0]; ta.gl += w[1]; tb.gw += w[1]; tb.gl += w[0]; }
+  G.results.push({ season: G.season, week: weekKey, a, b, wa: w[0], wb: w[1], kind });
+}
+
+// ===== Match flow =====
+let M = null, D = null, B = null, VIEW = null, raf = 0, speed = 1, paused = false, lastT = 0, acc = 0;
+function startMatch() {
+  const fx = nextFixture(); if (!fx || fx.opp == null) return;
+  const t = userTeam(); starters(t);
+  M = { ...fx, need: Math.ceil(fx.bo / 2), wins: [0, 0], games: [], gi: 0, tactic: t.tactic };
+  $('#match').classList.add('on'); document.body.style.overflow = 'hidden';
+  startDraft();
+}
+function startDraft() {
+  const t = userTeam(), o = G.teams[M.opp];
+  const first = (M.gi + (M.home ? 0 : 1)) % 2;
+  D = { first, step: 0, bans: [[], []], picks: [[null, null, null], [null, null, null]], players: [starters(t), starters(o)], slot: 0, sel: null, role: 'All', busy: false };
+  renderDraft(); draftNext();
+}
+function draftCur() { if (D.step >= DRAFT_SEQ.length) return null; const [s0, k] = DRAFT_SEQ[D.step]; return { side: D.first ? 1 - s0 : s0, kind: k }; }
+function draftNext() {
+  const cur = draftCur();
+  if (!cur) { renderDraft(); return; }
+  if (cur.side === 1) {
+    D.busy = true; renderDraft();
+    setTimeout(() => { if (!D) return; const a = aiDraftAction(D, 1, cur.kind); applyDraft(1, cur.kind, a); }, 650);
+  } else { D.busy = false; if (cur.kind === 'P') { const e = D.picks[0].findIndex(x => !x); if (D.picks[0][D.slot]) D.slot = e; } renderDraft(); }
+}
+function applyDraft(side, kind, a) {
+  if (kind === 'B') D.bans[side].push(a.champ); else D.picks[side][a.slot] = a.champ;
+  SFX.click(); D.step++; D.sel = null; draftNext();
+}
+function renderDraft() {
+  const t = userTeam(), o = G.teams[M.opp], cur = draftCur(), taken = draftTaken(D);
+  const selP = D.players[0][D.slot];
+  const showOpp = G.facilities.analyst >= 2;
+  const slot = (side, i) => { const p = D.players[side][i], c = D.picks[side][i]; const sel = side === 0 && cur && cur.side === 0 && cur.kind === 'P' && D.slot === i && !c;
+    return `<div class="dslot ${side ? 'opp' : ''} ${sel ? 'sel' : ''}" ${side === 0 && !c ? `data-act="dslot" data-v="${i}"` : ''}><div class="por">${c ? `<img src="${champPortrait(c, 56)}" alt="${CH[c].name}">` : avatar(p, 56)}</div><div><b>${U.esc(p.tag)}</b> <span class="muted" style="font-size:12px">${ovr(p)}</span><div style="font-size:13px">${c ? `${CH[c].name} · <span class="muted">mastery ${Math.round(p.mastery[c])}</span>` : (side === 0 || showOpp ? `<span class="muted">Comfort: ${topChamps(p, 2).map(x => CH[x].name).join(', ')}</span>` : '<span class="muted">Picks hidden</span>')}</div></div></div>`; };
+  const bans = side => `<div class="bans">${[0, 1].map(i => D.bans[side][i] ? `<div title="${CH[D.bans[side][i]].name}"><img src="${champPortrait(D.bans[side][i], 42)}" alt=""></div>` : '<div></div>').join('')}</div>`;
+  let turn;
+  if (!cur) turn = '<span class="gold">Draft complete</span>';
+  else if (cur.side === 1) turn = `<span style="color:${o.color}">${U.esc(o.abbr)} ${cur.kind === 'B' ? 'banning' : 'picking'}…</span>`;
+  else turn = `<span class="gold">Your ${cur.kind === 'B' ? 'ban' : 'pick'}${cur.kind === 'P' ? ' for ' + U.esc(selP.tag) : ''}</span>`;
+  const roles = ['All', ...Object.keys(ROLES)];
+  const sc = D.sel ? CH[D.sel] : null;
+  const center = !cur ? `<div class="card" style="text-align:center;display:grid;gap:14px;justify-items:center"><h2 style="font-size:32px">Lineups locked</h2>
+      <div class="row" style="justify-content:center">${D.picks[0].map(c => `<img src="${champPortrait(c, 64)}" width="64" height="64" alt="${CH[c].name}">`).join('')}<span class="disp gold" style="font-size:28px;margin:0 10px">VS</span>${D.picks[1].map(c => `<img src="${champPortrait(c, 64)}" width="64" height="64" alt="${CH[c].name}" style="transform:scaleX(-1)">`).join('')}</div>
+      <div><b>Tactic for this game</b><div class="row" style="justify-content:center;margin-top:6px">${Object.entries(TACTICS).map(([k, v]) => `<button class="btn small ${M.tactic === k ? 'primary' : ''}" style="${M.tactic === k ? 'font-size:14px' : ''}" data-act="mtactic" data-v="${k}">${v.name}</button>`).join('')}</div><div class="muted" style="font-size:13px;margin-top:4px">${TACTICS[M.tactic].desc}</div></div>
+      <button class="btn primary" data-act="dstart" style="min-width:220px">Start battle</button></div>`
+    : `<div class="turn">${turn}</div>
+      <div class="row" style="justify-content:center;margin:8px 0">${roles.map(r => `<button class="btn small ${D.role === r ? 'primary' : ''}" style="${D.role === r ? 'font-size:13px' : ''}" data-act="drole" data-v="${r}">${r}</button>`).join('')}</div>
+      <div class="cgrid">${CHAMPS.filter(c => D.role === 'All' || c.role === D.role).map(c => { const m = Math.round(selP.mastery[c.id]); const pm = PATCH[c.id];
+        return `<div class="cc ${taken.has(c.id) ? 'gone' : ''} ${D.sel === c.id ? 'sel' : ''}" data-act="dchamp" data-v="${c.id}"><span class="m" style="color:${m >= 70 ? 'var(--gold)' : m >= 45 ? '#cfd7ff' : 'var(--mute)'}" title="${U.esc(selP.tag)} mastery">${m}</span><img src="${champPortrait(c.id, 64)}" alt=""><b>${c.name}${pm ? (pm.atk * pm.hp >= 1 ? ' <span class="good">▲</span>' : ' <span class="bad">▼</span>') : ''}</b><span class="rl" style="color:${ROLES[c.role].color}">${c.role}</span></div>`; }).join('')}</div>
+      <div class="card" style="margin-top:10px;min-height:120px">${sc ? `<div class="cdet"><img src="${champPortrait(sc.id, 64)}" width="72" height="72" alt=""><div><div class="row"><h3 style="font-size:24px">${sc.name}</h3>${roleTag(sc.role)}<span class="muted" style="font-size:13px">HP ${sc.hp} · ATK ${sc.atk} · Range ${sc.range}</span></div><div style="font-size:14px;margin-top:4px"><b class="gold">${sc.skill.name}:</b> ${sc.skill.desc}<br><b style="color:#ff9ad5">${sc.ult.name}:</b> ${sc.ult.desc}</div></div></div>` : '<p class="muted" style="margin:0">Select a champion to see its abilities. The number on each card is your selected player\'s mastery.</p>'}
+        <div class="row" style="margin-top:10px;justify-content:flex-end"><button class="btn" data-act="dauto" ${!cur || cur.side !== 0 ? 'disabled' : ''}>Let assistant choose</button><button class="btn primary" data-act="dlock" ${!cur || cur.side !== 0 || !D.sel ? 'disabled' : ''}>Lock in ${cur && cur.kind === 'B' ? 'ban' : 'pick'}</button></div></div>`;
+  $('#mwrap').innerHTML = `${matchHeader()}
+    <div class="draft"><div class="dslots"><b style="color:${t.color}">${U.esc(t.name)}</b>${[0, 1, 2].map(i => slot(0, i)).join('')}<span class="muted" style="font-size:13px">Bans</span>${bans(0)}</div>
+    <div class="center">${center}</div>
+    <div class="dslots"><b style="color:${o.color};text-align:right">${U.esc(o.name)}</b>${[0, 1, 2].map(i => slot(1, i)).join('')}<span class="muted" style="font-size:13px">Bans</span>${bans(1)}</div></div>`;
+}
+function matchHeader(live) {
+  const t = userTeam(), o = G.teams[M.opp];
+  const pips = (n) => `<div class="pips">${Array.from({ length: M.need }, (_, i) => `<i class="${i < n ? 'w' : ''}"></i>`).join('')}</div>`;
+  return `<div class="scorebar"><div class="side"><span class="em">${emblem(t, 40)}</span><div><div class="tn">${U.esc(t.name)}</div>${pips(M.wins[0])}</div></div>
+    <div class="row" style="gap:14px;justify-content:center">${live ? `<span class="big" id="sA" style="color:${t.color}">0</span><div class="clock"><div class="t" id="clk">1:00</div><div class="s">${M.label} · Game ${M.gi + 1}</div></div><span class="big" id="sB" style="color:${o.color}">0</span>` : `<div class="clock"><div class="t">GAME ${M.gi + 1}</div><div class="s">${M.label} · Bo${M.bo} · Draft</div></div>`}</div>
+    <div class="side r"><div><div class="tn">${U.esc(o.name)}</div><div style="display:flex;justify-content:flex-end">${pips(M.wins[1])}</div></div><span class="em">${emblem(o, 40)}</span></div></div>`;
+}
+let HUD = null;
+function startBattle() {
+  const t = userTeam(), o = G.teams[M.opp];
+  const A = battleTeam(t, D.picks[0], D.players[0], M.tactic), Bt = battleTeam(o, D.picks[1], D.players[1]);
+  fixColors(A, Bt);
+  B = new Battle([A, Bt], { decider: M.wins[0] === M.need - 1 && M.wins[1] === M.need - 1 });
+  M.shown = false; paused = false;
+  const card = (u, i) => `<div class="pc" id="pc${u.id}"><img src="${champPortrait(u.c.id, 44)}" alt="${u.c.name}"><div><div class="nm">${U.esc(u.p.tag)} <span class="muted" style="font-weight:500;font-size:12px">${u.c.name}</span></div><div class="bar"><i style="width:100%;background:${B.teams[u.team].color}"></i></div><div class="row" style="justify-content:space-between;gap:4px"><span class="kda">0/0/0</span><span class="cds"><span>S</span><span>U</span></span></div></div><div class="resp" hidden></div></div>`;
+  $('#mwrap').innerHTML = `${matchHeader(true)}
+    <div class="stage"><canvas id="cv"></canvas><div class="feed" id="feed"></div><div class="ultb" id="ultb"></div><div id="ovl"></div></div>
+    <div class="pcards"><div class="pcol">${B.units.filter(u => u.team === 0).map(card).join('')}</div>
+    <div class="ctrls"><div class="speed">${[1, 2, 4].map(s => `<button class="btn small ${speed === s ? 'on' : ''}" data-act="speed" data-v="${s}">${s}×</button>`).join('')}</div><div class="row" style="gap:4px"><button class="btn small" data-act="pause" id="pauseBtn">Pause</button><button class="btn small" data-act="skip">Skip</button></div></div>
+    <div class="pcol">${B.units.filter(u => u.team === 1).map(card).join('')}</div></div>`;
+  VIEW = new ArenaView($('#cv'));
+  HUD = { sA: $('#sA'), sB: $('#sB'), clk: $('#clk'), feed: $('#feed'), ultb: $('#ultb'), feedN: -1, banner: null, cards: B.units.map(u => { const el = $('#pc' + u.id); return { u, el, hp: el.querySelector('.bar i'), kda: el.querySelector('.kda'), cd: el.querySelectorAll('.cds span'), resp: el.querySelector('.resp') }; }) };
+  cancelAnimationFrame(raf); lastT = performance.now(); acc = 0; raf = requestAnimationFrame(loop);
+}
+function loop(ts) {
+  if (!B || !VIEW) return;
+  const dt = Math.min(0.1, Math.max(0, (ts - lastT) / 1000)); lastT = ts;
+  if (!paused) { acc += dt * speed; let n = 0; while (acc >= 1 / 60 && n < 30) { B.step(1 / 60); acc -= 1 / 60; n++; } VIEW.consume(B); VIEW.update(dt * speed); }
+  VIEW.draw(B); updHud();
+  if (B.done && !M.shown) { M.shown = true; setTimeout(endGame, 1300); }
+  raf = requestAnimationFrame(loop);
+}
+function updHud() {
+  const H = HUD; if (!H) return;
+  H.sA.textContent = B.score[0]; H.sB.textContent = B.score[1];
+  if (B.ot) { H.clk.textContent = 'OT ' + Math.floor(B.otTime) + 's'; H.clk.style.color = 'var(--bad)'; }
+  else { const r = Math.max(0, Math.ceil(B.len - B.t)); H.clk.textContent = Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0'); }
+  for (const c of H.cards) {
+    const u = c.u; c.hp.style.width = (u.hp / u.maxHp * 100) + '%';
+    c.kda.textContent = `${u.stats.k}/${u.stats.d}/${u.stats.a}`;
+    c.el.classList.toggle('dead', u.dead);
+    c.resp.hidden = !u.dead; if (u.dead) c.resp.textContent = Math.ceil(u.resp);
+    c.cd[0].classList.toggle('rdy', u.sk <= 0); c.cd[1].classList.toggle('rdy', u.ul <= 0);
+  }
+  const fk = B.feed.length ? B.feed[B.feed.length - 1].t : 0;
+  if (fk !== H.feedN) {
+    H.feedN = fk;
+    H.feed.innerHTML = B.feed.slice(-5).map(f => f.crown != null ? `<div><b style="color:${B.teams[f.crown].color}">${U.esc(B.teams[f.crown].abbr)}</b> captured the Crown</div>` : `<div><img src="${champPortrait(f.killer.c.id, 22)}" alt=""><b style="color:${B.teams[f.killer.team].color}">${U.esc(f.killer.p.tag)}</b> ⚔ <b style="color:${B.teams[f.victim.team].color}">${U.esc(f.victim.p.tag)}</b><img src="${champPortrait(f.victim.c.id, 22)}" alt=""></div>`).join('');
+  }
+  if (VIEW.banner !== H.banner) {
+    H.banner = VIEW.banner; const bn = VIEW.banner;
+    if (!bn) { H.ultb.innerHTML = ''; H.ultb.className = 'ultb'; }
+    else { H.ultb.className = 'ultb ' + (bn.center ? 'top' : 'side' + bn.team); H.ultb.innerHTML = `<div style="color:${bn.col}">${U.esc(bn.s)}${bn.who ? `<small>${U.esc(bn.who)}</small>` : ''}</div>`; }
+  }
+}
+function skipBattle() { if (!B || B.done) return; while (!B.done) { B.step(1 / 30); B.ev.length = 0; } VIEW.parts = []; VIEW.nums = []; }
+function endGame() {
+  const r = recordBattle(B, D);
+  const won = r.winner === 0; M.wins[r.winner]++;
+  M.games.push({ score: r.score, winner: r.winner });
+  const over = M.wins[0] >= M.need || M.wins[1] >= M.need;
+  const t = userTeam(), o = G.teams[M.opp];
+  const row = u => `<tr><td><div class="row" style="gap:6px"><img src="${champPortrait(u.c.id, 28)}" width="28" height="28" alt="">${U.esc(u.p.tag)}${u === r.mvp ? ' <span class="tag gold">MVP</span>' : ''}</div></td><td class="n">${u.stats.k}/${u.stats.d}/${u.stats.a}</td><td class="n">${Math.round(u.stats.dmg)}</td><td class="n">${Math.round(u.stats.heal)}</td></tr>`;
+  const tbl = side => `<table><tr><th style="color:${B.teams[side].color}">${U.esc(B.teams[side].abbr)}</th><th class="n">KDA</th><th class="n">Dmg</th><th class="n">Heal</th></tr>${r.units.filter(u => u.team === side).map(row).join('')}</table>`;
+  $('#ovl').innerHTML = `<div class="overlay"><div class="result card" style="background:rgba(16,21,42,.94)">
+    <div class="muted">Game ${M.gi + 1} · ${r.score[0]} – ${r.score[1]}${r.time > 60.2 ? ' · overtime' : ''} · Crowns ${r.crowns[0]}–${r.crowns[1]}</div>
+    <h2 class="${won ? 'gold' : 'bad'}">${won ? 'VICTORY' : 'DEFEAT'}</h2>
+    <div class="muted" style="margin-bottom:10px">Series ${M.wins[0]} – ${M.wins[1]}</div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));text-align:left">${tbl(0)}${tbl(1)}</div>
+    <div style="margin-top:14px"><button class="btn primary" data-act="${over ? 'seriesend' : 'nextgame'}">${over ? 'Series results' : 'Next game · draft'}</button></div></div></div>`;
+  if (won) toast(`${r.mvp.p.tag} takes MVP on ${r.mvp.c.name}`);
+}
+function stopBattle() { cancelAnimationFrame(raf); raf = 0; VIEW = null; B = null; HUD = null; }
+function seriesEnd() {
+  stopBattle();
+  const won = M.wins[0] > M.wins[1], t = userTeam(), o = G.teams[M.opp];
+  $('#mwrap').innerHTML = `${matchHeader()}<div class="card" style="text-align:center;margin-top:16px;padding:30px"><div class="muted">${M.label}</div><h2 style="font-size:clamp(44px,8vw,80px)" class="${won ? 'gold' : 'bad'}">${won ? 'SERIES WON' : 'SERIES LOST'}</h2><div class="disp" style="font-size:44px">${M.wins[0]} – ${M.wins[1]}</div>
+    <div class="row" style="justify-content:center;margin:12px 0">${M.games.map((g, i) => `<span class="tag ${g.winner === 0 ? 'gold' : 'muted'}">G${i + 1} ${g.score[0]}–${g.score[1]}</span>`).join('')}</div>
+    <button class="btn primary" data-act="finishmatch">Continue</button></div>`;
+}
+function finishMatch() {
+  const u = G.user, w = M.wins.slice(), won = w[0] > w[1];
+  starters(userTeam()).forEach(p => p.cond = Math.max(10, p.cond - (p.trait === 'Ironman' ? 5 : 10)));
+  const kind = M.kind, opp = M.opp;
+  const fxA = M.home ? [u, opp] : [opp, u], wA = M.home ? w : [w[1], w[0]];
+  const summary = { user: { opp, w, won, kind }, others: [] };
+  if (kind === 'regular') {
+    applySeries(fxA[0], fxA[1], wA, 'regular', G.week);
+    for (const pr of G.schedule[G.week]) { if (pr.includes(u)) continue; const r = simSeries(pr[0], pr[1], 3); applySeries(pr[0], pr[1], r.w, 'regular', G.week); summary.others.push({ a: pr[0], b: pr[1], w: r.w, star: r.star }); }
+  } else if (kind === 'semi') {
+    const po = G.playoffs; po.semiRes[M.idx] = { winner: won ? u : opp, score: M.home ? w : [w[1], w[0]] }; applySeries(fxA[0], fxA[1], wA, 'semi', 100);
+  } else if (kind === 'final') {
+    const po = G.playoffs; po.finalRes = { winner: won ? u : opp, score: M.home ? w : [w[1], w[0]] }; applySeries(fxA[0], fxA[1], wA, 'final', 101);
+  }
+  const o = G.teams[opp];
+  addNews(`${userTeam().name} ${won ? 'beat' : 'lost to'} ${o.name} ${w[0]}–${w[1]} (${M.label}).`, won ? 'big' : '');
+  M = null; D = null;
+  $('#match').classList.remove('on'); document.body.style.overflow = '';
+  advance(summary);
+}
+
+// ===== Week / season progression =====
+function weeklyTick(userWon) {
+  const t = userTeam(), lv = G.facilities.training, rec = 8 + G.facilities.recovery * 4;
+  const gains = [];
+  for (const p of t.roster) {
+    const f = G.training[p.id] || 'bal';
+    const potF = U.clamp((p.pot - ovr(p)) / 15, 0.05, 1.4), ageF = p.age <= 21 ? 1.2 : p.age <= 25 ? 1 : p.age <= 28 ? 0.65 : 0.35;
+    const prod = p.trait === 'Prodigy' ? 1.4 : 1, condF = p.cond < 40 ? 0.5 : 1;
+    const g = 1.5 * (1 + 0.3 * (lv - 1)) * potF * ageF * prod * condF * U.rnd(0.6, 1.4);
+    const a0 = p.atk, d0 = p.def; let note = '';
+    if (f === 'atk') p.atk += g; else if (f === 'def') p.def += g; else if (f === 'bal') { p.atk += g * 0.55; p.def += g * 0.55; }
+    else if (f.startsWith('c:')) { const c = f.slice(2), m0 = p.mastery[c]; p.mastery[c] = Math.min(100, p.mastery[c] + (5 + 2 * lv) * U.rnd(0.7, 1.3) * prod * condF); note = `${CH[c].name} +${Math.round(p.mastery[c] - m0)}`; }
+    p.atk = Math.min(99, p.atk); p.def = Math.min(99, p.def);
+    if (f === 'rest') { p.cond += 25; note = 'Rested'; } else p.cond -= (p.trait === 'Ironman' ? 3 : 6);
+    p.cond = U.clamp(p.cond + rec, 5, 100);
+    if (!note) note = `ATK +${(p.atk - a0).toFixed(1)} · DEF +${(p.def - d0).toFixed(1)}`;
+    p.lastGain = note; gains.push({ p, note });
+  }
+  for (const tm of G.teams) if (!tm.user) {
+    for (const p of tm.roster) { const potF = U.clamp((p.pot - ovr(p)) / 15, 0.05, 1.4); p.atk = Math.min(99, p.atk + U.rnd(0, 1.1) * potF); p.def = Math.min(99, p.def + U.rnd(0, 1.1) * potF); p.cond = Math.min(100, p.cond + 22); }
+    autoStarters(tm);
+  }
+  for (const p of G.freeAgents) p.cond = 100;
+  // finances
+  const inc = weeklyIncome(), cost = weeklyCosts();
+  const bonus = userWon && G.sponsor ? G.sponsor.win : 0;
+  const income = inc.sponsor + inc.fans + bonus, exp = cost.salaries + cost.upkeep;
+  G.money += income - exp;
+  G.finance.push({ when: `S${G.season} ${weekLabel(true)}`, inc: income, exp });
+  if (G.finance.length > 40) G.finance.shift();
+  const fg = 1 + 0.2 * (G.facilities.arena - 1);
+  G.fans = Math.max(500, Math.round(G.fans + (userWon ? 380 * fg : -140)));
+  // market churn
+  G.freeAgents = U.shuffle(G.freeAgents); G.freeAgents.splice(0, 3);
+  for (let i = 0; i < 3; i++) G.freeAgents.push(genFA(Math.random() < 0.3));
+  if (G.money < 0) addNews(`Warning: ${t.name} are in debt (${U.money(G.money)}). Cut salaries or win to recover.`, 'big');
+  return { gains, income, exp };
+}
+function advance(summary) {
+  const fin = weeklyTick(summary.user ? summary.user.won : false);
+  let msg = '';
+  if (G.phase === 'regular') {
+    for (const o of summary.others) {
+      const A = G.teams[o.a], Bt = G.teams[o.b];
+      addNews(`${o.w[0] > o.w[1] ? A.name : Bt.name} beat ${o.w[0] > o.w[1] ? Bt.name : A.name} ${Math.max(...o.w)}–${Math.min(...o.w)}.`);
+      if (o.star) addNews(`${o.star.name} (${o.star.team}) goes off for ${o.star.k} kills on ${o.star.champ}.`);
+    }
+    G.week++;
+    if (G.week >= REG_WEEKS) { startPlayoffs(); msg = 'The regular season is over — playoffs are set!'; }
+  } else if (G.phase === 'playoffs') {
+    progressPlayoffs();
+  }
+  save();
+  go('home');
+  showWeekSummary(summary, fin, msg);
+}
+function showWeekSummary(summary, fin, msg) {
+  const others = summary.others || [];
+  modal(`<h2 style="font-size:32px">${summary.user ? (summary.user.won ? 'A winning week' : 'A tough week') : 'Results are in'}</h2>${msg ? `<p class="gold"><b>${msg}</b></p>` : ''}
+    ${others.length ? `<h3 style="font-size:20px;margin-top:12px">Around the league</h3>${others.map(o => resultRow({ a: o.a, b: o.b, wa: o.w[0], wb: o.w[1] })).join('')}` : ''}
+    <h3 style="font-size:20px;margin-top:12px">Training report</h3>${fin.gains.map(g => `<div class="row" style="justify-content:space-between;margin:4px 0"><span>${U.esc(g.p.tag)}</span><span class="muted">${g.note} · cond ${Math.round(g.p.cond)}%</span></div>`).join('')}
+    <h3 style="font-size:20px;margin-top:12px">Finances</h3><div class="row" style="justify-content:space-between"><span>Income ${U.money(fin.income)} · Costs ${U.money(fin.exp)}</span><b class="num ${fin.income - fin.exp >= 0 ? 'good' : 'bad'}" style="font-size:22px">${fin.income - fin.exp >= 0 ? '+' : ''}${U.money(fin.income - fin.exp)}</b></div>
+    <div style="margin-top:16px;text-align:right"><button class="btn primary" data-act="closemodal">Continue</button></div>`);
+}
+function startPlayoffs() {
+  const st = standings();
+  G.phase = 'playoffs';
+  G.playoffs = { semis: [[st[0].id, st[3].id], [st[1].id, st[2].id]], semiRes: [null, null], final: null, finalRes: null, champion: null, stage: 'semis', seeds: st.map(t => t.id) };
+  addNews(`Playoffs: ${st[0].name} vs ${st[3].name} and ${st[1].name} vs ${st[2].name}. Winners meet in a best-of-5 Grand Final.`, 'big');
+}
+function progressPlayoffs() {
+  const po = G.playoffs;
+  if (po.stage === 'semis') {
+    po.semis.forEach((s, i) => { if (!po.semiRes[i]) { const r = simSeries(s[0], s[1], 3); po.semiRes[i] = { winner: r.w[0] > r.w[1] ? s[0] : s[1], score: r.w }; applySeries(s[0], s[1], r.w, 'semi', 100); addNews(`Semifinal: ${G.teams[po.semiRes[i].winner].name} advance ${Math.max(...r.w)}–${Math.min(...r.w)}.`, 'big'); } });
+    po.final = [po.semiRes[0].winner, po.semiRes[1].winner]; po.stage = 'final';
+    addNews(`Grand Final set: ${G.teams[po.final[0]].name} vs ${G.teams[po.final[1]].name}!`, 'big');
+  } else if (po.stage === 'final') {
+    if (!po.finalRes) { const r = simSeries(po.final[0], po.final[1], 5); po.finalRes = { winner: r.w[0] > r.w[1] ? po.final[0] : po.final[1], score: r.w }; applySeries(po.final[0], po.final[1], r.w, 'final', 101); }
+    po.champion = po.finalRes.winner; po.stage = 'done'; G.phase = 'done';
+    addNews(`${G.teams[po.champion].name} are the Season ${G.season} champions!`, 'big');
+  }
+}
+function simStage() { advance({ others: [] }); }
+function finalPlaces() {
+  const po = G.playoffs, st = standings().map(t => t.id), place = {};
+  place[po.champion] = 1; place[po.final.find(x => x !== po.champion)] = 2;
+  po.semis.forEach((s, i) => { const l = s.find(x => x !== po.semiRes[i].winner); place[l] = 3; });
+  let n = 5; st.forEach(id => { if (!place[id]) place[id] = n++; });
+  return place;
+}
+function seasonReview() {
+  const place = finalPlaces(), u = G.user, pl = place[u];
+  const prize = [0, 500, 320, 200, 200, 120, 100, 90, 80][pl];
+  const title = pl === 1 && G.sponsor ? G.sponsor.title : 0;
+  G.money += prize + title; if (pl === 1) { G.fans += 3000; userTeam().roster.forEach(p => p.career.titles++); }
+  const allP = G.teams.flatMap(t => t.roster.map(p => ({ p, t })));
+  const mvp = allP.sort((a, b) => b.p.stats.mvp - a.p.stats.mvp || b.p.stats.k - a.p.stats.k)[0];
+  G.history.push({ season: G.season, champ: G.teams[G.playoffs.champion].name, place: pl });
+  G.phase = 'review';
+  modal(`<div style="text-align:center"><div class="muted">Season ${G.season} complete</div><h2 style="font-size:40px" class="gold">${U.esc(G.teams[G.playoffs.champion].name)} win the title</h2>
+    <div class="row" style="justify-content:center;margin:12px 0">${emblem(G.teams[G.playoffs.champion], 80)}</div>
+    <p>Your finish: <b class="disp" style="font-size:26px">${pl}${['', 'st', 'nd', 'rd'][pl] || 'th'}</b> · Prize money <b class="gold">${U.money(prize)}</b>${title ? ` · Sponsor title bonus <b class="gold">${U.money(title)}</b>` : ''}</p>
+    <p class="muted">Season MVP: <b>${U.esc(mvp.p.tag)}</b> (${U.esc(mvp.t.name)}) — ${mvp.p.stats.mvp} MVP awards, ${mvp.p.stats.k} kills</p>
+    <button class="btn primary" data-act="offseason">Start the offseason</button></div>`);
+  save();
+}
+function runOffseason() {
+  const t = userTeam(), lines = [], expiring = [];
+  // ageing, growth, retirement
+  for (const tm of G.teams) {
+    for (const p of tm.roster.slice()) {
+      p.age++; const dec = p.age >= 27 ? U.rnd(0, 1.6) * (p.age - 26) : 0, grow = p.age <= 23 ? U.rnd(0, 3) * U.clamp((p.pot - ovr(p)) / 15, 0, 1.3) : 0;
+      p.atk = U.clamp(p.atk + grow - dec, 20, 99); p.def = U.clamp(p.def + grow - dec, 20, 99);
+      p.stats = { k: 0, d: 0, a: 0, games: 0, mvp: 0, dmg: 0 }; p.cond = 100; p.years--;
+      if (p.age >= 30 && Math.random() < (p.age - 29) * 0.22) { tm.roster.splice(tm.roster.indexOf(p), 1); if (tm.user) lines.push(`${p.tag} has retired after a ${p.career.games}-game career.`); continue; }
+      if (p.years <= 0) {
+        if (tm.user) expiring.push(p.id);
+        else if (Math.random() < 0.72) { p.years = U.ri(1, 3); p.salary = salaryFor(p); }
+        else { tm.roster.splice(tm.roster.indexOf(p), 1); p.years = 2; p.salary = salaryFor(p); G.freeAgents.push(p); }
+      }
+    }
+  }
+  G.freeAgents.forEach(p => { p.age++; });
+  G.freeAgents = G.freeAgents.filter(p => p.age < 32);
+  for (let i = 0; i < 8; i++) G.freeAgents.push(genFA(true));
+  for (let i = 0; i < 4; i++) G.freeAgents.push(genFA());
+  // AI fill rosters
+  for (const tm of G.teams) if (!tm.user) {
+    while (tm.roster.length < 4) { G.freeAgents.sort((a, b) => ovr(b) - ovr(a)); const pick = G.freeAgents.splice(Math.random() < 0.5 ? 0 : U.ri(0, 4), 1)[0]; pick.years = U.ri(1, 3); tm.roster.push(pick); }
+    autoStarters(tm); if (Math.random() < 0.3) tm.tactic = U.pick(Object.keys(TACTICS));
+  }
+  // patch
+  const mods = {}, notes = [];
+  U.shuffle(CHAMPS).slice(0, 5).forEach((c, i) => { const buff = i % 2 === 0; const f = buff ? U.rnd(1.05, 1.1) : U.rnd(0.9, 0.95); const stat = Math.random() < 0.5 ? 'atk' : 'hp'; mods[c.id] = { hp: 1, atk: 1 }; mods[c.id][stat] = +f.toFixed(3); notes.push(`${c.name} ${stat === 'atk' ? 'attack' : 'health'} ${buff ? '+' : ''}${Math.round((f - 1) * 100)}%`); });
+  G.patch = { mods, notes: [`Patch ${G.season + 1}.0: ` + notes.join(', ')] }; PATCH = mods;
+  G.expiring = expiring;
+  G.offLines = lines;
+  G.phase = 'offseason';
+  save();
+  showOffseason();
+}
+function showOffseason() {
+  const t = userTeam();
+  const exp = (G.expiring || []).map(id => t.roster.find(p => p.id === id)).filter(Boolean);
+  modal(`<h2 style="font-size:34px">Offseason</h2>
+    ${G.offLines.map(l => `<p>${U.esc(l)}</p>`).join('')}
+    <p><b class="gold">${U.esc(G.patch.notes[0])}</b></p>
+    <h3 style="font-size:22px;margin-top:10px">Expiring contracts</h3>
+    ${exp.length ? exp.map(p => `<div class="row" style="justify-content:space-between;margin:8px 0">${avatar(p, 36)}<div style="flex:1"><b>${U.esc(p.tag)}</b> <span class="muted">${ovr(p)} OVR · Age ${p.age}</span></div><button class="btn small" data-act="resign" data-v="${p.id}">Re-sign 2y · ${U.money(salaryFor(p))}/wk</button><button class="btn small danger" data-act="letgo" data-v="${p.id}">Let go</button></div>`).join('') : '<p class="muted">No decisions needed.</p>'}
+    <p class="muted">A fresh class of rookies has entered the market. Sponsors will make new offers.</p>
+    <div style="text-align:right"><button class="btn primary" data-act="newseason" ${exp.length ? 'disabled' : ''}>Start Season ${G.season + 1}</button></div>`);
+}
+function newSeason() {
+  const t = userTeam();
+  while (t.roster.length < 3) { const p = genFA(); p.years = 2; t.roster.push(p); addNews(`The league assigned ${p.tag} to fill your roster.`); }
+  G.season++; G.week = 0; G.phase = 'regular'; G.playoffs = null; G.schedule = makeSchedule(8); G.sponsor = null; offerSponsors();
+  G.teams.forEach(tm => { tm.w = tm.l = tm.gw = tm.gl = 0; });
+  resetChampStats(); G.expiring = []; autoStartersKeep(t);
+  addNews(`Season ${G.season} begins! ${G.patch.notes[0]}`, 'big');
+  save(); closeModal(); go('home');
+}
+function autoStartersKeep(t) { t.starters = t.starters.filter(id => t.roster.some(p => p.id === id)); starters(t); }
+
+// ===== Actions =====
+const ACT = {
+  nav: d => { SFX.click(); go(d.v); },
+  sound: () => { window.SFX_ENABLED = !window.SFX_ENABLED; G.sound = window.SFX_ENABLED; save(); renderShell(); },
+  play: () => { SFX.unlock(); startMatch(); },
+  simstage: () => simStage(),
+  seasonend: () => seasonReview(),
+  offseason: () => runOffseason(),
+  newseason: () => newSeason(),
+  resign: d => { const p = pById(d.v); p.salary = salaryFor(p); p.years = 2; G.expiring = G.expiring.filter(x => x !== d.v); showOffseason(); },
+  letgo: d => { const t = userTeam(), p = pById(d.v); t.roster = t.roster.filter(x => x.id !== d.v); p.years = 2; p.salary = salaryFor(p); G.freeAgents.push(p); G.expiring = G.expiring.filter(x => x !== d.v); showOffseason(); },
+  sponsor: d => { G.sponsor = G.sponsorOffers[+d.v]; G.sponsorOffers = null; addNews(`${userTeam().name} sign a season deal with ${G.sponsor.name}.`); save(); refresh(); toast('Sponsor signed'); },
+  tactic: d => { userTeam().tactic = d.v; save(); refresh(); },
+  starter: d => {
+    const t = userTeam(); let s = t.starters.slice();
+    if (s.includes(d.v)) { if (t.roster.length <= 3) return toast('You need 3 starters'); s = s.filter(x => x !== d.v); toast('Pick a replacement starter'); }
+    else { if (s.length >= 3) s.shift(); s.push(d.v); }
+    t.starters = s; save(); refresh();
+  },
+  release: d => { const t = userTeam(); if (t.roster.length <= 3) return; const p = pById(d.v); const sev = p.salary * 2; G.money -= sev; t.roster = t.roster.filter(x => x.id !== d.v); t.starters = t.starters.filter(x => x !== d.v); starters(t); p.years = 2; G.freeAgents.push(p); addNews(`${t.name} release ${p.tag} (severance ${U.money(sev)}).`); save(); refresh(); },
+  extend: d => { const p = pById(d.v); p.salary = salaryFor(p); p.years += 2; save(); refresh(); toast(`${p.tag} extended`); },
+  sign: d => { const t = userTeam(), p = G.freeAgents.find(x => x.id === d.v); if (!p || t.roster.length >= 6) return; const fee = signFee(p); if (G.money < fee) return toast('Not enough budget'); G.money -= fee; p.salary = salaryFor(p); p.years = 2; G.freeAgents = G.freeAgents.filter(x => x.id !== p.id); t.roster.push(p); if (t.starters.length < 3) t.starters.push(p.id); addNews(`${t.name} sign ${p.tag} (${ovr(p)} OVR).`); save(); refresh(); toast(`Signed ${p.tag}`); },
+  upgrade: d => { const l = G.facilities[d.v], c = FAC_COST[l + 1]; if (l >= 5 || G.money < c) return; G.money -= c; G.facilities[d.v]++; save(); refresh(); toast(`${FAC[d.v].name} upgraded to Lv ${l + 1}`); },
+  closemodal: () => closeModal(),
+  export: () => { const code = btoa(unescape(encodeURIComponent(JSON.stringify(G)))); modal(`<h3 style="font-size:24px">Save code</h3><textarea id="savecode" readonly style="width:100%;height:140px;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:8px;font-size:12px">${code}</textarea><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-act="copycode">Copy</button><button class="btn primary" data-act="closemodal">Done</button></div>`); },
+  copycode: () => { const el = $('#savecode'); el.select(); try { navigator.clipboard.writeText(el.value).then(() => toast('Copied'), () => toast('Select the text and copy it manually')); } catch (e) { toast('Select the text and copy it manually'); } },
+  import: () => modal(`<h3 style="font-size:24px">Import save code</h3><textarea id="savein" style="width:100%;height:140px;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:8px;font-size:12px" aria-label="Save code"></textarea><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-act="closemodal">Cancel</button><button class="btn primary" data-act="doimport">Load</button></div>`),
+  doimport: () => { try { const s = decodeURIComponent(escape(atob($('#savein').value.trim()))); if (loadSave(s)) { save(); closeModal(); go('home'); toast('Save loaded'); } else toast('That code did not work'); } catch (e) { toast('That code did not work'); } },
+  wipe: () => modal(`<h3 style="font-size:24px">Quit to title?</h3><p class="muted">Your progress stays saved in this browser. From the title you can continue or start over.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="closemodal">Cancel</button><button class="btn primary" data-act="totitle">Quit to title</button></div>`),
+  totitle: () => { closeModal(); $('#app').hidden = true; showTitle(); },
+  // draft
+  dslot: d => { D.slot = +d.v; renderDraft(); },
+  drole: d => { D.role = d.v; renderDraft(); },
+  dchamp: d => { const cur = draftCur(); if (!cur || cur.side !== 0) { D.sel = d.v; renderDraft(); return; } D.sel = d.v; renderDraft(); },
+  dlock: () => { const cur = draftCur(); if (!cur || cur.side !== 0 || !D.sel || draftTaken(D).has(D.sel)) return; if (cur.kind === 'P') { let s = D.slot; if (D.picks[0][s]) s = D.picks[0].findIndex(x => !x); applyDraft(0, 'P', { champ: D.sel, slot: s }); const e = D.picks[0].findIndex(x => !x); if (e >= 0) D.slot = e; } else applyDraft(0, 'B', { champ: D.sel }); },
+  dauto: () => { const cur = draftCur(); if (!cur || cur.side !== 0) return; const a = aiDraftAction(D, 0, cur.kind); applyDraft(0, cur.kind, a); const e = D.picks[0].findIndex(x => !x); if (e >= 0) D.slot = e; },
+  mtactic: d => { M.tactic = d.v; renderDraft(); },
+  dstart: () => startBattle(),
+  speed: d => { speed = +d.v; document.querySelectorAll('[data-act=speed]').forEach(b => b.classList.toggle('on', b.dataset.v === d.v)); },
+  pause: () => { paused = !paused; $('#pauseBtn').textContent = paused ? 'Resume' : 'Pause'; },
+  skip: () => skipBattle(),
+  nextgame: () => { stopBattle(); M.gi++; startDraft(); },
+  seriesend: () => seriesEnd(),
+  finishmatch: () => finishMatch(),
+  // title
+  newgame: () => renderNewGame(),
+  continue: () => { if (loadSave(store.get())) enterGame(); },
+  swatch: d => { NG.color = d.v; renderNewGame(); },
+  emblem: d => { NG.emblem = d.v; renderNewGame(); },
+  startgame: () => { const n = ($('#ngName').value || '').trim() || 'Nova Knights'; let a = ($('#ngAbbr').value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3); if (!a) a = n.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'NOV'; newGame(n.slice(0, 24), a, NG.color, NG.emblem); enterGame(); },
+};
+document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled || el.tagName === 'SELECT') return; const f = ACT[el.dataset.act]; if (f) f(el.dataset); });
+document.addEventListener('change', e => { const el = e.target; if (el.dataset && el.dataset.act === 'trainsel') { G.training[el.dataset.v] = el.value; save(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modalRoot').innerHTML && !$('#modalRoot [data-act=newseason],#modalRoot [data-act=offseason]')) closeModal(); });
+window.addEventListener('resize', () => { if (VIEW) VIEW.resize(); if (TV) { TV.fit(); TV.view.resize(); } });
+
+// ===== Title screen =====
+let TV = null; const NG = { color: '#3d8bff', emblem: 'wolf' };
+function demoTeams() {
+  const mk = (name, abbr, color) => { const picks = U.shuffle(CHAMPS).slice(0, 3).map(c => ({ champ: c.id, player: Object.assign(genPlayer(0.6), {}) })); return { name, abbr, color, tactic: 'balanced', picks }; };
+  const cs = U.shuffle(TEAM_COLORS.slice(0, 8));
+  return [mk('Blue', 'BLU', cs[0]), mk('Red', 'RED', cs[1])];
+}
+function showTitle() {
+  $('#title').hidden = false; $('#title').style.display = '';
+  const has = !!store.get();
+  $('#titleBox').innerHTML = `<div class="logo">BANNERFALL<small>Arena Manager</small></div>
+    <p style="color:#cfd7ff;max-width:420px;margin:14px auto 0">Build an esports dynasty. Scout players, master the draft, and watch your champions fight for the Crown.</p>
+    <div class="menu">${has ? '<button class="btn primary" data-act="continue">Continue career</button>' : ''}<button class="btn ${has ? '' : 'primary'}" data-act="newgame">New career</button></div>`;
+  const cv = $('#titleCv');
+  const fit = () => { const W = innerWidth, H = innerHeight; let w = W, h = W * 0.56; if (h < H) { h = H; w = H / 0.56; } Object.assign(cv.style, { width: w + 'px', height: h + 'px', left: (W - w) / 2 + 'px', top: (H - h) / 2 + 'px', inset: 'auto' }); };
+  fit();
+  TV = { b: new Battle(demoTeams()), view: new ArenaView(cv), fit };
+  const tl = (ts) => {
+    if (!TV) return;
+    const dt = Math.min(0.05, (ts - (TV.last || ts)) / 1000); TV.last = ts;
+    for (let i = 0; i < 2; i++) TV.b.step(dt / 2);
+    const s = window.SFX_ENABLED; window.SFX_ENABLED = false; TV.view.consume(TV.b); window.SFX_ENABLED = s;
+    TV.view.update(dt); TV.view.draw(TV.b);
+    if (TV.b.done) { TV.b = new Battle(demoTeams()); TV.view.bg = null; TV.view.parts = []; }
+    TV.raf = requestAnimationFrame(tl);
+  };
+  TV.raf = requestAnimationFrame(tl);
+}
+function renderNewGame() {
+  const prev = { n: $('#ngName') ? $('#ngName').value : 'Nova Knights', a: $('#ngAbbr') ? $('#ngAbbr').value : 'NVK' };
+  const fake = { id: 'ng', name: prev.n, color: NG.color, emblem: NG.emblem };
+  $('#titleBox').innerHTML = `<div class="logo" style="font-size:56px">BANNERFALL</div>
+    <div class="newgame"><div class="row" style="gap:14px">${emblem(fake, 56)}<div style="flex:1;display:grid;gap:8px"><label>Team name <input type="text" id="ngName" maxlength="24" value="${U.esc(prev.n)}" style="width:100%"></label><label>Short tag (3 letters) <input type="text" id="ngAbbr" maxlength="3" value="${U.esc(prev.a)}" style="width:90px;text-transform:uppercase"></label></div></div>
+    <div><b>Team colour</b><div class="swatches" style="margin-top:6px">${TEAM_COLORS.map(c => `<button data-act="swatch" data-v="${c}" class="${NG.color === c ? 'on' : ''}" style="background:${c}" aria-label="Colour ${c}"></button>`).join('')}</div></div>
+    <div><b>Emblem</b><div class="emblems" style="margin-top:6px">${EMBLEMS.map(e => `<button data-act="emblem" data-v="${e}" class="${NG.emblem === e ? 'on' : ''}" aria-label="${e}">${emblem({ id: 'e' + e, name: e, color: NG.color, emblem: e }, 36)}</button>`).join('')}</div></div>
+    <p class="muted" style="margin:0">You start as a small club with a modest roster and ${U.money(800)} budget in an 8-team league.</p>
+    <button class="btn primary" data-act="startgame">Found the club</button></div>`;
+}
+function enterGame() {
+  if (TV) { cancelAnimationFrame(TV.raf); TV = null; }
+  $('#title').style.display = 'none'; $('#app').hidden = false;
+  go('home');
+  if (G.phase === 'offseason') showOffseason();
+  else if (G.phase === 'review') runOffseason();
+}
+showTitle();
+
+</script>
+</body>
+</html>
